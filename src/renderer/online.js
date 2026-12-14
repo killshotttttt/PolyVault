@@ -88,7 +88,17 @@ export function setupOnline({
     const counts = new Map()
     const subset = base.filter((a) => {
       if ((kind && group(a) !== kind) || (free && external(a) && !a.free)) return false
-      const haystack = (a.name + ' ' + a.tags + ' ' + a.id + ' ' + a.kind + ' ' + a.source).toLowerCase()
+      const haystack = (a.searchText ??= (
+        a.name +
+        ' ' +
+        a.tags +
+        ' ' +
+        a.id +
+        ' ' +
+        a.kind +
+        ' ' +
+        a.source
+      ).toLowerCase())
       if (!terms.every((t) => haystack.includes(t))) return false
       counts.set(a.source, (counts.get(a.source) || 0) + 1)
       return true

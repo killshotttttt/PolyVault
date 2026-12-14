@@ -101,7 +101,8 @@ async function render(a, preview, embedded) {
 }
 let serial = Promise.resolve()
 function enqueue(a, preview, embedded) {
-  if (embedded || (a.type === 'Image' && !/^(tiff?|exr|hdr)$/.test(a.ext)))
+  const sidecar = preview && a.maps.preview && !/\.(tiff?|exr|hdr)$/i.test(a.maps.preview)
+  if (embedded || sidecar || (a.type === 'Image' && !/^(tiff?|exr|hdr)$/.test(a.ext)))
     return render(a, preview, embedded)
   const result = serial.then(() => render(a, preview, embedded))
   serial = result.catch(() => {})

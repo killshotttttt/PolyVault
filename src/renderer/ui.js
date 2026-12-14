@@ -542,10 +542,8 @@ function progress() {
   if ($('query').value) redraw(false)
 }
 const slots = [0, 0, 0, 0]
-async function pump(index) {
-  const jobs = index === 3 ? tagQueue : queue
-  const job = jobs.take(index, selected, priority)
-  if (!job) return
+const slotLimits = [6, 2, 2, 16]
+async function runJob(index, job) {
   const [a, preview] = job
   const generation = epoch
   slots[index]++
@@ -587,10 +585,15 @@ async function pump(index) {
 }
 function processQueue() {
   const urgent = busy > 0 || queue.length ? priority.some((a) => !a.cached && !a.error) : false
-  for (const index of [0, 0, 1, 2, 3]) {
+  for (let index = 0; index < 4; index++) {
     if (urgent && (index === 3 || !priority.some((a) => !a.cached && !a.error && lane(a) === index)))
       continue
-    if (slots[index] < (index === 0 ? 2 : 1)) pump(index)
+    const jobs = index === 3 ? tagQueue : queue
+    while (slots[index] < slotLimits[index]) {
+      const job = jobs.take(index, selected, priority)
+      if (!job) break
+      runJob(index, job)
+    }
   }
   if (!busy && (queue.length || tagQueue.length)) {
     priority = []

@@ -18,7 +18,66 @@ async function readAsset(a, role) {
   if (!response.ok) throw Error('File unavailable: ' + a.name)
   return new Uint8Array(await response.arrayBuffer())
 }
-async function texture(a, key) {
+function imageSize(bytes) {
+  const n = bytes.length
+  if (n < 24) return null
+  const view = new DataView(bytes.buffer, bytes.byteOffset, n)
+  // PNG
+  if (view.getUint32(0, false) === 0x89504e47 && view.getUint32(4, false) === 0x0d0a1a0a)
+    return { width: view.getUint32(16, false), height: view.getUint32(20, false) }
+  // JPEG
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    let i = 2
+    while (i + 9 <= n) {
+      if (bytes[i] !== 0xff) return null
+      while (i < n && bytes[i] === 0xff) i++
+      if (i >= n) return null
+      const marker = bytes[i++]
+      if (marker === 0xd9 || marker === 0xda) return null
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue
+      if (i + 2 > n) return null
+      const len = view.getUint16(i, false)
+      if (len < 2 || i + len > n) return null
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        if (i + 7 > n) return null
+        return { height: view.getUint16(i + 3, false), width: view.getUint16(i + 5, false) }
+      }
+      i += len
+    }
+    return null
+  }
+  // WebP
+  if (n >= 30 && view.getUint32(0, false) === 0x52494646 && view.getUint32(8, false) === 0x57454250) {
+    const chunk = view.getUint32(12, false)
+    if (chunk === 0x56503820)
+      return { width: view.getUint16(26, true) & 0x3fff, height: view.getUint16(28, true) & 0x3fff }
+    if (chunk === 0x5650384c) {
+      const bits = view.getUint32(21, true)
+      return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 }
+    }
+    if (chunk === 0x56503858)
+      return {
+        width: 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)),
+        height: 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16)),
+      }
+  }
+  return null
+}
+function bitmapOptions(bytes, maxSize, flipY) {
+  const opts = {}
+  if (flipY) opts.imageOrientation = 'flipY'
+  if (maxSize) {
+    const dim = imageSize(bytes)
+    if (dim && (dim.width > maxSize || dim.height > maxSize)) {
+      const scale = maxSize / Math.max(dim.width, dim.height)
+      opts.resizeWidth = Math.max(1, Math.round(dim.width * scale))
+      opts.resizeHeight = Math.max(1, Math.round(dim.height * scale))
+      opts.resizeQuality = 'medium'
+    }
+  }
+  return opts
+}
+async function texture(a, key, maxSize = 0) {
   const file = a.maps[key],
     data = await readAsset(a, key)
   let t
@@ -27,12 +86,11 @@ async function texture(a, key) {
   else if (/\.exr$/i.test(file)) t = new EXRLoader().parse(data.buffer)
   else if (/\.tiff?$/i.test(file)) t = new TIFFLoader().parse(data.buffer)
   else {
-    const url = URL.createObjectURL(new Blob([data]))
-    try {
-      return await new T.TextureLoader().loadAsync(url)
-    } finally {
-      URL.revokeObjectURL(url)
-    }
+    const bitmap = await createImageBitmap(new Blob([data]), bitmapOptions(data, maxSize, true))
+    const tex = new T.Texture(bitmap)
+    tex.flipY = false
+    tex.needsUpdate = true
+    return tex
   }
   const tex = new T.DataTexture(
     t.data,
@@ -46,23 +104,32 @@ async function texture(a, key) {
   tex.magFilter = tex.minFilter = T.LinearFilter
   return tex
 }
-async function material(a) {
+const materialSlots = Object.entries({
+  color: 'map',
+  normal: 'normalMap',
+  normalDX: 'normalMap',
+  height: 'bumpMap',
+  ao: 'aoMap',
+  roughness: 'roughnessMap',
+  metalness: 'metalnessMap',
+  opacity: 'alphaMap',
+  emission: 'emissiveMap',
+  orm: 'aoMap',
+  gloss: 'roughnessMap',
+})
+async function material(a, maxSize = 0) {
   const m = new T.MeshStandardMaterial({ roughness: 0.55 })
-  for (const [key, slot] of Object.entries({
-    color: 'map',
-    normal: 'normalMap',
-    normalDX: 'normalMap',
-    height: 'bumpMap',
-    ao: 'aoMap',
-    roughness: 'roughnessMap',
-    metalness: 'metalnessMap',
-    opacity: 'alphaMap',
-    emission: 'emissiveMap',
-    orm: 'aoMap',
-    gloss: 'roughnessMap',
-  })) {
-    if (!a.maps[key] || (m[slot] && key !== 'orm')) continue
-    const t = await texture(a, key)
+  const planned = []
+  const claimed = new Set()
+  for (const [key, slot] of materialSlots) {
+    if (!a.maps[key] || (claimed.has(slot) && key !== 'orm')) continue
+    planned.push([key, slot])
+    claimed.add(slot)
+  }
+  const loaded = await Promise.all(
+    planned.map(async ([key, slot]) => [key, slot, await texture(a, key, maxSize)]),
+  )
+  for (const [key, slot, t] of loaded) {
     if (key === 'gloss') {
       m.onBeforeCompile = (s) => {
         s.fragmentShader = s.fragmentShader.replace(
@@ -109,12 +176,8 @@ async function castTexture(a, path, renderer) {
     const { width, height, data } = new TGALoader().parse(bytes.buffer)
     texture = new T.DataTexture(data, width, height)
   } else {
-    const url = URL.createObjectURL(new Blob([bytes]))
-    try {
-      texture = await new T.TextureLoader().loadAsync(url)
-    } finally {
-      URL.revokeObjectURL(url)
-    }
+    const bitmap = await createImageBitmap(new Blob([bytes]))
+    texture = new T.Texture(bitmap)
   }
   if (texture.isDataTexture) {
     texture.generateMipmaps = true
@@ -133,6 +196,22 @@ async function castModel(a, bytes, renderer) {
   const group = new T.Group(),
     maps = new Map()
   if (up === 'z') group.rotation.x = -Math.PI / 2
+  const albedos = new Set()
+  for (const part of meshes) {
+    const { albedo } = materials.get(part.material) || {}
+    if (albedo && part.uv) albedos.add(albedo)
+  }
+  await Promise.all(
+    [...albedos].map(async (albedo) => {
+      // Missing external images must not prevent geometry previews.
+      try {
+        maps.set(albedo, await castTexture(a, albedo, renderer))
+      } catch (error) {
+        maps.set(albedo, null)
+        console.warn('CAST texture:', error.message)
+      }
+    }),
+  )
   for (const part of meshes) {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.BufferAttribute(part.positions, 3))
@@ -141,15 +220,6 @@ async function castModel(a, bytes, renderer) {
     else geo.computeVertexNormals()
     if (part.uv) geo.setAttribute('uv', new T.BufferAttribute(part.uv, 2))
     const { name, albedo } = materials.get(part.material) || {}
-    if (albedo && part.uv && !maps.has(albedo)) {
-      // Missing external images must not prevent geometry previews.
-      try {
-        maps.set(albedo, await castTexture(a, albedo, renderer))
-      } catch (error) {
-        maps.set(albedo, null)
-        console.warn('CAST texture:', error.message)
-      }
-    }
     const material = new T.MeshStandardMaterial({
       name: name || '',
       map: maps.get(albedo) || null,
@@ -231,7 +301,7 @@ async function model(a, renderer) {
     for (const url of urls.values()) URL.revokeObjectURL(url)
   }
 }
-export function studio(canvas) {
+export function studio(canvas, { preview = false } = {}) {
   const r = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
   r.toneMapping = T.ACESFilmicToneMapping
   const room = new RoomEnvironment(),
@@ -239,11 +309,14 @@ export function studio(canvas) {
     env = pm.fromScene(room, 0.04)
   room.dispose()
   pm.dispose()
+  const previewSphere = preview ? new T.SphereGeometry(1, 64, 48) : null
+  if (previewSphere) previewSphere.userData.shared = true
   const camera = new T.PerspectiveCamera(35, 1, 0.01, 100)
   const controls = new OrbitControls(camera, canvas)
   controls.enablePan = false
   controls.minDistance = 1.2
   controls.maxDistance = 12
+  let suppressDraw = false
   const draw = () => r.render(scene, camera)
   const scene = new T.Scene()
   scene.environment = env.texture
@@ -255,7 +328,9 @@ export function studio(canvas) {
   const rim = new T.DirectionalLight(0xbcdfff, 2)
   rim.position.set(-3, 2, -4)
   scene.add(rim)
-  controls.addEventListener('change', draw)
+  controls.addEventListener('change', () => {
+    if (!suppressDraw) draw()
+  })
   let current,
     customLight,
     lightRequest = 0,
@@ -264,7 +339,7 @@ export function studio(canvas) {
     seq = 0
   function dispose(obj) {
     obj?.traverse((o) => {
-      o.geometry?.dispose()
+      if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose()
       for (const m of [o.material].flat().filter(Boolean)) {
         Object.values(m).forEach((v) => {
           if (v?.isTexture) {
@@ -277,18 +352,23 @@ export function studio(canvas) {
     })
     if (obj) scene.remove(obj)
   }
-  function clear() {
+  function clear(redraw = true) {
     seq++
     dispose(current)
     current = null
-    draw()
+    if (redraw) draw()
   }
-  function reset() {
+  function reset(redraw = true) {
     camera.position.set(2.4, 1.45, 4).setLength(3.95)
     if (flatView) camera.position.set(0, 0, 3.8)
     controls.target.set(0, 0, 0)
-    controls.update()
-    draw()
+    suppressDraw = true
+    try {
+      controls.update()
+    } finally {
+      suppressDraw = false
+    }
+    if (redraw) draw()
   }
   function resize(w, h) {
     r.setSize(w, h, false)
@@ -297,8 +377,9 @@ export function studio(canvas) {
     draw()
   }
   async function show(a, flat = false) {
-    clear()
+    clear(false)
     const ticket = seq
+    const maxSize = preview ? 512 : 0
     let obj
     if (a.type === 'Model') {
       obj = await model(a, r)
@@ -309,7 +390,7 @@ export function studio(canvas) {
             meshes.push(o)
         })
         if (meshes.length) {
-          const pbr = await material(a)
+          const pbr = await material(a, maxSize)
           for (const mesh of meshes) {
             mesh.material?.dispose()
             mesh.material = pbr
@@ -318,16 +399,16 @@ export function studio(canvas) {
       }
     } else if (a.type === 'Material') {
       obj = new T.Mesh(
-        flat ? new T.BoxGeometry(2, 2, 0.05) : new T.SphereGeometry(1, 128, 96),
-        await material(a),
+        flat ? new T.BoxGeometry(2, 2, 0.05) : previewSphere || new T.SphereGeometry(1, 128, 96),
+        await material(a, maxSize),
       )
     } else {
-      const map = await texture(a, 'source')
+      const map = await texture(a, 'source', maxSize)
       if (a.type === 'Image') map.colorSpace = T.SRGBColorSpace
       const aspect = map.image.width / map.image.height
       obj = new T.Mesh(
         a.type === 'HDRI' && !flat
-          ? new T.SphereGeometry(1, 96, 64)
+          ? previewSphere || new T.SphereGeometry(1, 96, 64)
           : new T.PlaneGeometry(2, 2 / aspect),
         new T.MeshBasicMaterial({
           map,
@@ -354,7 +435,7 @@ export function studio(canvas) {
     current.scale.setScalar(scale)
     scene.add(current)
     flatView = flat || a.type === 'Image'
-    reset()
+    reset(false)
     draw()
   }
   return {
@@ -425,7 +506,8 @@ export function studio(canvas) {
   }
 }
 const worker = document.createElement('canvas')
-let renderer
+let renderer,
+  webglSerial = Promise.resolve()
 export async function thumbnail(a, preview = false, embedded) {
   const role =
     preview && a.maps.preview
@@ -438,14 +520,18 @@ export async function thumbnail(a, preview = false, embedded) {
       const c = document.createElement('canvas')
       c.width = c.height = 360
       const ctx = c.getContext('2d')
-      const img = embedded
-        ? await createImageBitmap(
-            new ImageData(new Uint8ClampedArray(embedded.pixels), embedded.width, embedded.height),
-            { imageOrientation: 'flipY' },
-          )
-        : /\.dds$/i.test(a.maps[role])
-          ? await ddsBitmap(await readAsset(a, role))
-          : await createImageBitmap(new Blob([await readAsset(a, role)]))
+      let img
+      if (embedded) {
+        img = await createImageBitmap(
+          new ImageData(new Uint8ClampedArray(embedded.pixels), embedded.width, embedded.height),
+          { imageOrientation: 'flipY' },
+        )
+      } else {
+        const bytes = await readAsset(a, role)
+        img = /\.dds$/i.test(a.maps[role])
+          ? await ddsBitmap(bytes)
+          : await createImageBitmap(new Blob([bytes]), bitmapOptions(bytes, 360, false))
+      }
       const scale = 360 / Math.max(img.width, img.height)
       ctx.fillStyle = '#1c1d21'
       ctx.fillRect(0, 0, 360, 360)
@@ -462,23 +548,27 @@ export async function thumbnail(a, preview = false, embedded) {
       if (a.type === 'Image') throw err
     }
   }
-  if (!renderer) {
-    renderer = studio(worker)
-    renderer.resize(360, 360)
-  }
-  try {
-    await renderer.show(a)
-    return await finish(worker, a)
-  } finally {
-    renderer.clear()
-  }
+  const job = webglSerial.then(async () => {
+    if (!renderer) {
+      renderer = studio(worker, { preview: true })
+      renderer.resize(360, 360)
+    }
+    try {
+      await renderer.show(a)
+      return await finish(worker, a)
+    } finally {
+      renderer.clear(false)
+    }
+  })
+  webglSerial = job.catch(() => {})
+  return job
 }
+const sampleCanvas = document.createElement('canvas')
+sampleCanvas.width = sampleCanvas.height = 48
+const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true })
 async function finish(canvas, a) {
-  const c = document.createElement('canvas')
-  c.width = c.height = 48
-  const ctx = c.getContext('2d')
-  ctx.drawImage(canvas, 0, 0, 48, 48)
-  const d = ctx.getImageData(0, 0, 48, 48).data
+  sampleCtx.drawImage(canvas, 0, 0, 48, 48)
+  const d = sampleCtx.getImageData(0, 0, 48, 48).data
   let r = 0,
     g = 0,
     b = 0,

@@ -644,3 +644,42 @@ test('manual previews precede pending automatic requests for the same asset', ()
   assert.deepEqual(jobs.take(0, null, []), [b, true])
   assert.deepEqual(jobs.take(0, null, []), [a, true])
 })
+
+test('extractCastBones skips large mesh payloads and extracts skeleton hierarchy', async (t) => {
+  const { extractCastBones } = require('../src/main/catalog.cjs')
+  const { uint, node, prop } = castHelpers()
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'opd-rig-'))
+  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  const bigMesh = node('mesh', [
+    prop('vp', '3v', 10000, Buffer.alloc(10000 * 12)),
+    prop('f', 'i', 3000, Buffer.alloc(3000 * 4)),
+  ])
+  const skel = node(
+    'skel',
+    [],
+    [
+      node('bone', [prop('n', 's', 1, Buffer.from('j_mainroot\0'))]),
+      node('bone', [
+        prop('n', 's', 1, Buffer.from('j_head\0')),
+        prop('p', 'i', 1, uint(0)),
+      ]),
+    ],
+  )
+  const castFile = Buffer.concat([
+    Buffer.from('cast'),
+    uint(1),
+    uint(1),
+    uint(0),
+    node('root', [], [node('modl', [prop('n', 's', 1, Buffer.from('hero\0'))], [bigMesh, skel])]),
+  ])
+  const filePath = path.join(dir, 'hero.cast')
+  await fs.writeFile(filePath, castFile)
+  const bones = await extractCastBones(filePath)
+  assert.deepEqual(
+    bones.map((b) => [b.name, b.parent]),
+    [
+      ['j_mainroot', -1],
+      ['j_head', 0],
+    ],
+  )
+})

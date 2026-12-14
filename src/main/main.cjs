@@ -3,8 +3,8 @@ require('electron').nativeTheme.themeSource = 'dark'
 const fs = require('node:fs'),
   p = require('node:path'),
   { pathToFileURL } = require('node:url')
-const { spawn, execFile } = require('node:child_process')
-const { scan } = require('./catalog.cjs')
+const { spawn } = require('node:child_process')
+const { scan, seedCastKinds, extractCastBones } = require('./catalog.cjs')
 const bridge = require('./bridge.cjs')
 const downloads = require('./downloads.cjs')
 const vision = require('./vision.cjs')
@@ -72,7 +72,7 @@ const snapshot = p.join(home, 'index.json')
 function markCache(items, cached) {
   for (const a of items) {
     a.cached = cached.has(a.key + '.jpg')
-    a.embedded = a.cached && cached.has(a.key + '.jpg.clip')
+    a.embedded = a.cached && (vision.hasVector(a.key) || cached.has(a.key + '.jpg.clip'))
   }
 }
 const thumb = (a) => p.join(cache, a.key + '.jpg')
@@ -130,6 +130,8 @@ function watchFolders(errors) {
 }
 app.on('before-quit', () => {
   for (const watcher of watchers.values()) watcher.close()
+  closeBlenderWorkers()
+  vision.close()
 })
 async function refresh() {
   const { items, errors, dirs } = await scan(cfg.roots)
@@ -144,13 +146,147 @@ async function refresh() {
   watchFolders(errors)
   save()
   write(snapshot, { castKinds: true, roots: cfg.roots, items, dirs })
-  markCache(items, new Set(await fs.promises.readdir(cache)))
+  const [, cachedFiles] = await Promise.all([vision.loadStore(cache), fs.promises.readdir(cache)])
+  markCache(items, new Set(cachedFiles))
   return { items, cfg, errors, sample, dirs }
 }
 const conversions = new Map()
+const rigCache = new Map()
 // Factory-startup instances must not synchronize the user's installed extension wheels.
 const helperEnv = { ...process.env, BLENDER_USER_EXTENSIONS: p.join(home, 'helper-extensions') }
 fs.mkdirSync(helperEnv.BLENDER_USER_EXTENSIONS, { recursive: true })
+const blenderWorkers = []
+const blenderQueue = []
+const MAX_BLENDER_WORKERS = 2
+let blenderExecutable = ''
+function closeBlenderWorkers() {
+  for (const w of blenderWorkers.splice(0)) {
+    clearTimeout(w.idleTimer)
+    clearTimeout(w.jobTimer)
+    try {
+      w.child.kill()
+    } catch {}
+  }
+  while (blenderQueue.length) {
+    const task = blenderQueue.shift()
+    task.fail(Error('Blender conversion cancelled'))
+  }
+}
+function spawnBlenderWorker(exe) {
+  const child = spawn(
+    exe,
+    [
+      '-b',
+      '--factory-startup',
+      '--disable-autoexec',
+      '--python-exit-code',
+      '1',
+      '-P',
+      script,
+      '--',
+      '--worker',
+    ],
+    { env: helperEnv, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] },
+  )
+  const slot = { child, exe, busy: false, pending: null, buf: '', idleTimer: null, jobTimer: null }
+  function drop(err) {
+    clearTimeout(slot.idleTimer)
+    clearTimeout(slot.jobTimer)
+    const idx = blenderWorkers.indexOf(slot)
+    if (idx >= 0) blenderWorkers.splice(idx, 1)
+    if (slot.pending) {
+      const task = slot.pending
+      slot.pending = null
+      task.fail(err)
+    }
+    pumpBlenderWorkers()
+  }
+  child.stdout.setEncoding('utf8')
+  child.stdout.on('data', (chunk) => {
+    slot.buf += chunk
+    let nl
+    while ((nl = slot.buf.indexOf('\n')) >= 0) {
+      const line = slot.buf.slice(0, nl).trim()
+      slot.buf = slot.buf.slice(nl + 1)
+      if (!line.startsWith('OPD_WORKER_RESULT:') || !slot.pending) continue
+      clearTimeout(slot.jobTimer)
+      slot.jobTimer = null
+      const task = slot.pending
+      slot.pending = null
+      slot.busy = false
+      try {
+        const res = JSON.parse(line.slice('OPD_WORKER_RESULT:'.length))
+        if (res.ok) task.ok()
+        else task.fail(Error('Blender could not convert ' + task.name))
+      } catch {
+        task.fail(Error('Blender could not convert ' + task.name))
+      }
+      pumpBlenderWorkers()
+    }
+  })
+  child.on('error', () => drop(Error('Blender failed to start')))
+  child.on('exit', () => drop(Error('Blender worker exited')))
+  blenderWorkers.push(slot)
+  return slot
+}
+function pumpBlenderWorkers() {
+  if (!blenderQueue.length) {
+    for (const slot of blenderWorkers) {
+      if (!slot.busy && !slot.idleTimer) {
+        slot.idleTimer = setTimeout(() => {
+          if (!slot.busy && !blenderQueue.length) {
+            const idx = blenderWorkers.indexOf(slot)
+            if (idx >= 0) blenderWorkers.splice(idx, 1)
+            try {
+              slot.child.stdin.end()
+            } catch {}
+          }
+          slot.idleTimer = null
+        }, 60000)
+        slot.idleTimer.unref()
+      }
+    }
+    return
+  }
+  if (blenderExecutable !== cfg.blender) {
+    for (const w of blenderWorkers.splice(0)) {
+      clearTimeout(w.idleTimer)
+      clearTimeout(w.jobTimer)
+      try {
+        w.child.kill()
+      } catch {}
+    }
+    blenderExecutable = cfg.blender
+  }
+  const desired = Math.min(MAX_BLENDER_WORKERS, blenderQueue.length + blenderWorkers.filter((w) => w.busy).length)
+  while (blenderWorkers.length < desired) spawnBlenderWorker(cfg.blender)
+  for (const slot of blenderWorkers) {
+    if (slot.busy || !blenderQueue.length) continue
+    clearTimeout(slot.idleTimer)
+    slot.idleTimer = null
+    const task = blenderQueue.shift()
+    slot.busy = true
+    slot.pending = task
+    slot.jobTimer = setTimeout(() => {
+      try {
+        slot.child.kill()
+      } catch {}
+    }, 180000)
+    try {
+      slot.child.stdin.write(JSON.stringify({ job: task.job, out: task.temp }) + '\n')
+    } catch {
+      try {
+        slot.child.kill()
+      } catch {}
+    }
+  }
+}
+function runBlenderJob(name, job, temp) {
+  return new Promise((ok, fail) => {
+    blenderQueue.push({ name, job, temp, ok, fail })
+    pumpBlenderWorkers()
+  })
+}
 function convert(a) {
   if (!conversions.has(a.key))
     conversions.set(
@@ -166,26 +302,8 @@ async function buildModel(a) {
     const job = out + '.json'
     write(job, a)
     const temp = out + '.building.glb'
-    await new Promise((ok, fail) =>
-      execFile(
-        cfg.blender,
-        [
-          '-b',
-          '--factory-startup',
-          '--disable-autoexec',
-          '--python-exit-code',
-          '1',
-          '-P',
-          script,
-          '--',
-          job,
-          temp,
-        ],
-        { env: helperEnv, windowsHide: true, timeout: 180000, maxBuffer: 16e6 },
-        (err) => (err ? fail(Error('Blender could not convert ' + a.name)) : ok()),
-      ),
-    )
-    fs.renameSync(temp, out)
+    await runBlenderJob(a.name, job, temp)
+    await fs.promises.rename(temp, out)
   }
   return out
 }
@@ -226,7 +344,9 @@ const actions = {
       const data = JSON.parse(await fs.promises.readFile(snapshot, 'utf8'))
       if (!data.castKinds) return
       if (JSON.stringify(data.roots) !== JSON.stringify(cfg.roots)) return
-      markCache(data.items, new Set(await fs.promises.readdir(cache)))
+      seedCastKinds(data.items)
+      const [, cachedFiles] = await Promise.all([vision.loadStore(cache), fs.promises.readdir(cache)])
+      markCache(data.items, new Set(cachedFiles))
       assets = new Map(data.items.map((a) => [a.id, a]))
       return { ...data, cfg, errors: [], sample }
     } catch {
@@ -322,14 +442,21 @@ const actions = {
     return resolved
   },
   async animationRigs() {
-    const { parseCast } = require('../shared/cast.cjs')
+    const candidates = [...assets.values()].filter((a) => a.type === 'Model' && a.ext === 'cast')
     const rigs = []
-    for (const a of assets.values()) {
-      if (a.type !== 'Model' || a.ext !== 'cast') continue
-      try {
-        const { bones } = parseCast(await fs.promises.readFile(a.file), true)
-        if (bones.length) rigs.push({ id: a.id, name: a.name, bones })
-      } catch {}
+    for (let i = 0; i < candidates.length; i += 16) {
+      await Promise.all(
+        candidates.slice(i, i + 16).map(async (a) => {
+          try {
+            let bones = rigCache.get(a.key)
+            if (!bones) {
+              bones = await extractCastBones(a.file)
+              rigCache.set(a.key, bones)
+            }
+            if (bones.length) rigs.push({ id: a.id, name: a.name, bones })
+          } catch {}
+        }),
+      )
     }
     return rigs
   },
@@ -397,7 +524,7 @@ const actions = {
     return previews.render(a, preview, embedded)
   },
   cache([id, data]) {
-    fs.writeFileSync(thumb(asset(id)), Buffer.from(data))
+    return fs.promises.writeFile(thumb(asset(id)), Buffer.from(data))
   },
   classify(id) {
     const a = asset(id)
@@ -584,6 +711,8 @@ app.whenReady().then(() => {
     actions.stopGeneration()
     for (const t of transfers.values()) t.abort()
     previews.close()
+    closeBlenderWorkers()
+    vision.close()
   })
   win.loadFile(p.join(__dirname, '../renderer/index.html'))
 })

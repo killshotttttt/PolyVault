@@ -682,11 +682,28 @@ def unregister():
 if __name__ == "__main__":
     if "--" in sys.argv:
         args = sys.argv[sys.argv.index("--")+1:]
-        with open(args[0], encoding="utf8") as f:
-            asset = json.load(f)
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        load_asset(asset, group=len(args)==1)
-        if len(args) > 1:
-            bpy.ops.export_scene.gltf(filepath=args[1], export_format="GLB")
+        if args and args[0] == "--worker":
+            for raw in sys.stdin:
+                line = raw.strip()
+                if not line:
+                    continue
+                try:
+                    req = json.loads(line)
+                    with open(req["job"], encoding="utf8") as f:
+                        asset = json.load(f)
+                    bpy.ops.wm.read_factory_settings(use_empty=True)
+                    load_asset(asset, group=False)
+                    bpy.ops.export_scene.gltf(filepath=req["out"], export_format="GLB")
+                    sys.stdout.write("OPD_WORKER_RESULT:" + json.dumps({"ok": True}) + "\n")
+                except Exception as exc:
+                    sys.stdout.write("OPD_WORKER_RESULT:" + json.dumps({"error": str(exc)}) + "\n")
+                sys.stdout.flush()
+        else:
+            with open(args[0], encoding="utf8") as f:
+                asset = json.load(f)
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            load_asset(asset, group=len(args)==1)
+            if len(args) > 1:
+                bpy.ops.export_scene.gltf(filepath=args[1], export_format="GLB")
     else:
         register()
