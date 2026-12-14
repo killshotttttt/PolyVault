@@ -1,4 +1,4 @@
-﻿import { parseCast } from './cast.cjs'
+﻿import { parseCast } from '../shared/cast.cjs'
 import { Vector3, Quaternion, NumberKeyframeTrack, QuaternionKeyframeTrack } from 'three'
 import { icon } from './icons'
 const $ = (id) => document.getElementById(id)

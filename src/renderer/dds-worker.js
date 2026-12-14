@@ -1,6 +1,6 @@
-import createDecoder from './node_modules/texture2ddecoder-wasm/wasm/texture2ddecoder.js'
-import wasmBinary from './node_modules/texture2ddecoder-wasm/wasm/texture2ddecoder.wasm'
-import { readDDS } from './cast.cjs'
+import createDecoder from '../../node_modules/texture2ddecoder-wasm/wasm/texture2ddecoder.js'
+import wasmBinary from '../../node_modules/texture2ddecoder-wasm/wasm/texture2ddecoder.wasm'
+import { readDDS } from '../shared/cast.cjs'
 let decoder
 async function initialize() {
   const url = URL.createObjectURL(new Blob([wasmBinary], { type: 'application/wasm' }))

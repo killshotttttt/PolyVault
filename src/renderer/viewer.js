@@ -1,5 +1,5 @@
 import { decodeDDS, ddsBitmap } from './dds'
-import { parseCast, readDDS } from './cast.cjs'
+import { parseCast, readDDS } from '../shared/cast.cjs'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'

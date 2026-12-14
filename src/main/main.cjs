@@ -8,7 +8,7 @@ const { scan } = require('./catalog.cjs')
 const bridge = require('./bridge.cjs')
 const downloads = require('./downloads.cjs')
 const vision = require('./vision.cjs')
-const resources = app.isPackaged ? process.resourcesPath : __dirname
+const resources = app.isPackaged ? process.resourcesPath : app.getAppPath()
 let catalog
 function listings() {
   if (!catalog) {
@@ -50,7 +50,7 @@ if (process.env.OPD_TEST)
   })
 const cache = p.join(home, 'cache'),
   state = p.join(home, 'library.json'),
-  script = p.join(app.isPackaged ? process.resourcesPath : __dirname, 'openpolydex.py')
+  script = p.join(app.isPackaged ? process.resourcesPath : p.join(__dirname, '../blender'), 'openpolydex.py')
 fs.mkdirSync(cache, { recursive: true })
 const read = (file, fallback) =>
   fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : fallback
@@ -322,7 +322,7 @@ const actions = {
     return resolved
   },
   async animationRigs() {
-    const { parseCast } = require('./cast.cjs')
+    const { parseCast } = require('../shared/cast.cjs')
     const rigs = []
     for (const a of assets.values()) {
       if (a.type !== 'Model' || a.ext !== 'cast') continue
@@ -524,7 +524,7 @@ app.whenReady().then(() => {
     )
     e.sender.startDrag({
       file,
-      icon: nativeImage.createFromPath(p.join(__dirname, 'app.png')).resize({ width: 64 }),
+      icon: nativeImage.createFromPath(p.join(__dirname, '../assets/app.png')).resize({ width: 64 }),
     })
   })
   ipcMain.on('drag', (e, id, role) => {
@@ -532,7 +532,7 @@ app.whenReady().then(() => {
     const a = asset(id),
       icon = fs.existsSync(thumb(a))
         ? nativeImage.createFromPath(thumb(a)).resize({ width: 72 })
-        : nativeImage.createFromPath(p.join(__dirname, 'app.png')).resize({ width: 64 })
+        : nativeImage.createFromPath(p.join(__dirname, '../assets/app.png')).resize({ width: 64 })
     if (role && Object.hasOwn(a.maps, role)) {
       e.sender.startDrag({ file: a.maps[role], icon })
       return
@@ -553,7 +553,7 @@ app.whenReady().then(() => {
   })
   app.setAppUserModelId('PolyVault.Desktop')
   win = new BrowserWindow({
-    icon: p.join(__dirname, 'app.ico'),
+    icon: p.join(__dirname, '../assets/app.ico'),
     width: 1440,
     height: 920,
     minWidth: 1020,
@@ -578,13 +578,13 @@ app.whenReady().then(() => {
   if (process.env.OPD_TEST && process.env.OPD_BENCH) {
     cfg.roots = [process.env.OPD_BENCH]
     save()
-    require('./benchmark.cjs')(win, app)
-  } else if (process.env.OPD_TEST) require('./smoke.cjs')(win, app)
+    require('../../tests/benchmark.cjs')(win, app)
+  } else if (process.env.OPD_TEST) require('../../tests/smoke.cjs')(win, app)
   win.once('closed', () => {
     actions.stopGeneration()
     for (const t of transfers.values()) t.abort()
     previews.close()
   })
-  win.loadFile('index.html')
+  win.loadFile(p.join(__dirname, '../renderer/index.html'))
 })
 app.on('window-all-closed', () => app.quit())

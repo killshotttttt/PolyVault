@@ -7,7 +7,7 @@ import sys
 import tempfile
 import bpy
 
-script = Path(sys.argv[sys.argv.index("--")+1]) if "--" in sys.argv else Path("openpolydex.py")
+script = Path(sys.argv[sys.argv.index("--")+1]) if "--" in sys.argv else Path(__file__).resolve().parents[1] / "src/blender/openpolydex.py"
 addon = runpy.run_path(str(script.resolve()))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 addon['register']()

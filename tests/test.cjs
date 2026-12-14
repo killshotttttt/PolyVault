@@ -1,8 +1,8 @@
 const test = require('node:test'),
   assert = require('node:assert/strict')
-const { group, scan } = require('./catalog.cjs')
-const { create, copyAsset } = require('./folders.cjs')
-const { connect, sharedRoot, syncMetadata } = require('./sync.cjs')
+const { group, scan } = require('../src/main/catalog.cjs')
+const { create, copyAsset } = require('../src/main/folders.cjs')
+const { connect, sharedRoot, syncMetadata } = require('../src/main/sync.cjs')
 test('replicas share selected source sets and tags, skip unchanged writes and preserve files on disconnect', async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'opd-sync-'))
   t.after(() => fs.rm(root, { recursive: true, force: true }))
@@ -132,7 +132,7 @@ test('links adjacent material maps and declines conflicting resolutions', async 
   assert.notEqual(first.key, second.key)
 })
 
-const { packages, destination } = require('./downloads.cjs')
+const { packages, destination } = require('../src/main/downloads.cjs')
 test('archive paths stay inside the destination on Windows', () => {
   for (const name of [
     '../x.jpg',
@@ -165,12 +165,12 @@ test('provider choices include dependencies and reject missing or oversized data
 })
 
 test('Blender bridge install, update and removal leave other startup scripts untouched', async (t) => {
-  const { installation } = require('./bridge.cjs')
+  const { installation } = require('../src/main/bridge.cjs')
   const base = await fs.mkdtemp(path.join(os.tmpdir(), 'opd-bridge-'))
   t.after(() => fs.rm(base, { recursive: true, force: true }))
   const dir = path.join(base, 'Blender Foundation', 'Blender', '5.3', 'scripts', 'startup')
   await fs.mkdir(dir, { recursive: true })
-  const setup = (action) => installation(base, 'openpolydex.py', '5.3', action)
+  const setup = (action) => installation(base, path.join(__dirname, '../src/blender/openpolydex.py'), '5.3', action)
   assert.equal(setup('install'), 'Installed')
   assert.equal(setup('remove'), 'Not installed')
   const other = path.join(dir, 'openpolydex_bridge.py')
@@ -180,7 +180,7 @@ test('Blender bridge install, update and removal leave other startup scripts unt
   assert.equal(await fs.readFile(other, 'utf8'), '# foreign')
 })
 test('online drag waits for a drop and returns the material rather than its sidecar', async (t) => {
-  const { downloadedAsset, onlineDrop } = require('./bridge.cjs')
+  const { downloadedAsset, onlineDrop } = require('../src/main/bridge.cjs')
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'opd-drop-'))
   t.after(() => fs.rm(dir, { recursive: true, force: true }))
   for (const name of ['Stone.blend', 'Stone_Color.png', 'Stone_NormalGL.png'])
@@ -211,7 +211,7 @@ test('online drag waits for a drop and returns the material rather than its side
   assert.ok(item.maps.normal)
 })
 
-const { parseCast, readDDS } = require('./cast.cjs')
+const { parseCast, readDDS } = require('../src/shared/cast.cjs')
 test('CAST models retain unaligned vertex and face data, and reject invalid offsets and indices', () => {
   assert.equal(group(['Bag_LOD0.CAST'], 'root')[0].type, 'Model')
   const { uint, node, prop } = castHelpers()
@@ -360,7 +360,7 @@ test('DDS accepts grayscale, two-channel and BGRA headers and rejects truncated 
   assert.equal(readDDS(b).format, 'bgra')
 })
 
-const { generateImage, defaults, providerActions } = require('./providers.cjs')
+const { generateImage, defaults, providerActions } = require('../src/main/providers.cjs')
 test('Image providers route both prompt and reference requests to their own endpoints', async () => {
   const hosts = {
     vertex: 'aiplatform.googleapis.com',
@@ -578,7 +578,7 @@ test('No replay on network uncertainty, unsuccessful parsing, non-429 or non-Ver
 })
 
 test('Generated sets follow download settings, preserve partial work and never overwrite another batch', async (t) => {
-  const { generationStore } = require('./generations.cjs')
+  const { generationStore } = require('../src/main/generations.cjs')
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'opd-save-'))
   t.after(() => fs.rm(root, { recursive: true, force: true }))
   const cfg = { downloadRoot: root, roots: [] }
@@ -607,7 +607,7 @@ test('Generated sets follow download settings, preserve partial work and never o
   assert.equal(await fs.readFile(path.join(first.dir, 'Stone_Color.png'), 'utf8'), 'original')
 })
 
-const { JobQueue } = require('./jobs.cjs')
+const { JobQueue } = require('../src/shared/jobs.cjs')
 test('preview workers honor selection, changing viewport order and independent FIFO lanes', () => {
   const [a, b, c, d] = Array.from({ length: 4 }, () => ({ type: 'Image' }))
   const web = { type: 'Model', ext: 'glb' }

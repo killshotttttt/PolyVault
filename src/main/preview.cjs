@@ -64,7 +64,7 @@ function start() {
       preload: path.join(__dirname, 'preload.cjs'),
     },
   }))
-  ready = w.loadFile('render.html')
+  ready = w.loadFile(path.join(__dirname, '../renderer/render.html'))
   w.webContents.on('render-process-gone', () => {
     if (!w.isDestroyed()) w.destroy()
   })

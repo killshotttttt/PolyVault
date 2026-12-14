@@ -2,16 +2,16 @@
   "name": "polyvault",
   "productName": "PolyVault",
   "version": "0.5.0",
-  "main": "main.cjs",
+  "main": "src/main/main.cjs",
   "private": true,
   "scripts": {
-    "models": "node setup-models.cjs",
-    "build": "esbuild dds-worker.js --platform=neutral --bundle --format=esm --external:module --loader:.wasm=binary --outfile=dds-runtime.js && esbuild heic-worker.js --bundle --outfile=heic-runtime.js && esbuild ui.js --bundle --outfile=dist.js && esbuild render.js --bundle --outfile=renderer.js && esbuild node_modules/yauzl/index.js --bundle --platform=node --outfile=zip-runtime.cjs",
+    "models": "node scripts/setup-models.cjs",
+    "build": "esbuild src/renderer/dds-worker.js --platform=neutral --bundle --format=esm --external:module --loader:.wasm=binary --outfile=src/renderer/dds-runtime.js && esbuild src/renderer/heic-worker.js --bundle --outfile=src/renderer/heic-runtime.js && esbuild src/renderer/ui.js --bundle --outfile=src/renderer/dist.js && esbuild src/renderer/render.js --bundle --outfile=src/renderer/renderer.js && esbuild node_modules/yauzl/index.js --bundle --platform=node --outfile=src/main/zip-runtime.cjs",
     "start": "npm run build && set ELECTRON_RUN_AS_NODE=&& electron .",
-    "test": "npm run build && node --test test.cjs",
-    "package": "npm run models && npm run build && node stage.cjs && electron-packager . PolyVault --out=out --icon=app.ico --ignore=^/out --ignore=^/installers --overwrite --extra-resource=openpolydex.py --extra-resource=vision --ignore=^/vision/ --ignore=polydex-windows-setup --ignore=release --ignore=^/node_modules/onnxruntime --ignore=^/docs/ --ignore=^/Start --ignore=^/catalog_ --ignore=^/labels.py --ignore=^/setup-models.cjs --ignore=^/stage.cjs --ignore=^/test --ignore=^/verify-setup --ignore=^/setup.nsi --ignore=^/installer.cjs",
+    "test": "npm run build && node --test tests/test.cjs",
+    "package": "npm run models && npm run build && node scripts/stage.cjs && electron-packager . PolyVault --out=out --icon=src/assets/app.ico --ignore=^/out --ignore=^/installers --overwrite --extra-resource=src/blender/openpolydex.py --extra-resource=vision --ignore=^/vision/ --ignore=polydex-windows-setup --ignore=release --ignore=^/node_modules/onnxruntime --ignore=^/docs/ --ignore=^/scripts/ --ignore=^/tests/test",
     "smoke": "npm run build && set ELECTRON_RUN_AS_NODE=&& set OPD_TEST=1&& electron .",
-    "installer": "npm run package && node installer.cjs"
+    "installer": "npm run package && node scripts/installer.cjs"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

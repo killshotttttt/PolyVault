@@ -1,7 +1,7 @@
 const { nativeImage, app } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs/promises')
-const base = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'vision')
+const base = path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'vision')
 const labels = require(path.join(base, 'labels.json'))
 const ort = require(
   app.isPackaged ? path.join(base, 'runtime/node_modules/onnxruntime-node') : 'onnxruntime-node',

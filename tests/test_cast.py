@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 asset = Path(sys.argv[sys.argv.index("--")+1])
-bridge = runpy.run_path(str(Path(__file__).with_name("openpolydex.py")))
+bridge = runpy.run_path(str((Path(__file__).resolve().parents[1] / "src/blender/openpolydex.py")))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 root = bridge["load_asset"](dict(type="Model", ext="cast", file=str(asset), name=asset.stem))
 objects = root.children_recursive

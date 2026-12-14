@@ -11,7 +11,7 @@ base = Path(os.environ["BLENDER_USER_RESOURCES"])
 assert base.name.startswith("opd-btest-")
 os.environ["USERPROFILE"] = str(base)
 os.environ["HOME"] = str(base)
-script = Path(__file__).with_name("openpolydex.py")
+script = (Path(__file__).resolve().parents[1] / "src/blender/openpolydex.py")
 bridge = runpy.run_path(str(script))
 bridge["register"]()
 bpy.context.preferences.view.show_splash = False

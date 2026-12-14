@@ -1,4 +1,4 @@
-import { JobQueue, lane } from './jobs.cjs'
+import { JobQueue, lane } from '../shared/jobs.cjs'
 import { ddsBitmap } from './dds'
 import { showClip, clipTile } from './animation'
 const renderable = (a) => !['Substance', 'Animation'].includes(a.type)

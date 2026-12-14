@@ -1,7 +1,7 @@
 ﻿const fs = require('node:fs'),
   p = require('node:path'),
   { execFileSync } = require('node:child_process')
-const { version } = require('./package.json')
+const { version } = require('../package.json')
 const compiler =
   process.env.MAKENSIS ||
   p.join(process.env.LOCALAPPDATA, 'electron-builder/Cache/nsis/nsis-3.0.4.1/makensis.exe')
@@ -27,7 +27,7 @@ fs.writeFileSync(
 )
 execFileSync(
   fs.existsSync(compiler) ? compiler : 'makensis.exe',
-  ['/V2', '/DVERSION=' + version, 'setup.nsi'],
+  ['/NOCD', '/V2', '/DVERSION=' + version, 'scripts/setup.nsi'],
   { stdio: 'inherit' },
 )
 console.log('Built PolyVault ' + version + ' setup from ' + files.length + ' files')

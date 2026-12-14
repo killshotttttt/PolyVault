@@ -17,7 +17,7 @@ async function digest(file) {
 
 async function setup() {
   for (const [name, source, expected] of models) {
-    const file = path.join(__dirname, 'vision', name + '.onnx')
+    const file = path.join(__dirname, '../vision', name + '.onnx')
     if (fs.existsSync(file)) {
       if (await digest(file) !== expected) throw Error('Unexpected model. Move it aside and retry: ' + file)
     } else {
