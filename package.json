@@ -1,5 +1,5 @@
 {
-  "name": "openpolydex",
+  "name": "polyvault",
   "productName": "PolyVault",
   "version": "0.5.0",
   "main": "main.cjs",
@@ -9,7 +9,7 @@
     "build": "esbuild dds-worker.js --platform=neutral --bundle --format=esm --external:module --loader:.wasm=binary --outfile=dds-runtime.js && esbuild heic-worker.js --bundle --outfile=heic-runtime.js && esbuild ui.js --bundle --outfile=dist.js && esbuild render.js --bundle --outfile=renderer.js && esbuild node_modules/yauzl/index.js --bundle --platform=node --outfile=zip-runtime.cjs",
     "start": "npm run build && set ELECTRON_RUN_AS_NODE=&& electron .",
     "test": "npm run build && node --test test.cjs",
-    "package": "npm run build && node stage.cjs && electron-packager . PolyVault --out=out --icon=app.ico --ignore=^/out --ignore=^/installers --overwrite --extra-resource=openpolydex.py --extra-resource=vision --ignore=^/vision/ --ignore=polydex-windows-setup --ignore=release --ignore=node_modules --ignore=^/test --ignore=^/verify-setup --ignore=^/setup.nsi --ignore=^/installer.cjs",
+    "package": "npm run models && npm run build && node stage.cjs && electron-packager . PolyVault --out=out --icon=app.ico --ignore=^/out --ignore=^/installers --overwrite --extra-resource=openpolydex.py --extra-resource=vision --ignore=^/vision/ --ignore=polydex-windows-setup --ignore=release --ignore=^/node_modules/onnxruntime --ignore=^/docs/ --ignore=^/Start --ignore=^/catalog_ --ignore=^/labels.py --ignore=^/setup-models.cjs --ignore=^/stage.cjs --ignore=^/test --ignore=^/verify-setup --ignore=^/setup.nsi --ignore=^/installer.cjs",
     "smoke": "npm run build && set ELECTRON_RUN_AS_NODE=&& set OPD_TEST=1&& electron .",
     "installer": "npm run package && node installer.cjs"
   },

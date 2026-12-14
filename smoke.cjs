@@ -1,4 +1,7 @@
 module.exports = (win, app) => {
+  // Check the packaged dependency without requesting credentials or contacting Google.
+  if (typeof require('google-auth-library').GoogleAuth !== 'function')
+    throw Error('Missing Google authentication support')
   const w = win.webContents
   w.setBackgroundThrottling(false)
   const requests = []
