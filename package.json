@@ -1,0 +1,31 @@
+{
+  "name": "openpolydex",
+  "productName": "PolyVault",
+  "version": "0.5.0",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "models": "node setup-models.cjs",
+    "build": "esbuild dds-worker.js --platform=neutral --bundle --format=esm --external:module --loader:.wasm=binary --outfile=dds-runtime.js && esbuild heic-worker.js --bundle --outfile=heic-runtime.js && esbuild ui.js --bundle --outfile=dist.js && esbuild render.js --bundle --outfile=renderer.js && esbuild node_modules/yauzl/index.js --bundle --platform=node --outfile=zip-runtime.cjs",
+    "start": "npm run build && set ELECTRON_RUN_AS_NODE=&& electron .",
+    "test": "npm run build && node --test test.cjs",
+    "package": "npm run build && node stage.cjs && electron-packager . PolyVault --out=out --icon=app.ico --ignore=^/out --ignore=^/installers --overwrite --extra-resource=openpolydex.py --extra-resource=vision --ignore=^/vision/ --ignore=polydex-windows-setup --ignore=release --ignore=node_modules --ignore=^/test --ignore=^/verify-setup --ignore=^/setup.nsi --ignore=^/installer.cjs",
+    "smoke": "npm run build && set ELECTRON_RUN_AS_NODE=&& set OPD_TEST=1&& electron .",
+    "installer": "npm run package && node installer.cjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "@huggingface/tokenizers": "^0.2.0",
+    "electron": "^41.10.7",
+    "esbuild": "^0.28.2",
+    "heic-decode": "^2.1.0",
+    "lucide": "^1.91.0",
+    "texture2ddecoder-wasm": "^1.2.6",
+    "three": "^0.180.0",
+    "yauzl": "^3.4.0"
+  },
+  "dependencies": {
+    "google-auth-library": "^11.4.0",
+    "onnxruntime-node": "^1.22.0"
+  }
+}

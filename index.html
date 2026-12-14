@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' thumb: blob: data: https://cdn.poliigon.com https://cdn.polyhaven.com https://acg-media.struffelproductions.com; connect-src 'self' asset-data: blob: data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:"
+    />
+    <title>PolyVault</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <strong><img class="brand" draggable="false" src="polyvault.svg" alt="" />PolyVault</strong>
+      <div class="search">
+        <i data-lucide="search"></i>
+        <input
+          id="query"
+          type="search"
+          placeholder="Search all assets…"
+          aria-label="Search all assets"
+        />
+        <button id="semantic" title="Search by description (Enter)">
+          <i data-lucide="sparkles"></i><span data-label>Search</span>
+        </button>
+        <button id="photo" title="Search by image"><i data-lucide="scan-search"></i></button>
+      </div>
+      <label id="webSearch" class="search"
+        ><i data-lucide="search"></i
+        ><input
+          type="search"
+          id="catalogSearch"
+          placeholder="Search online assets…"
+          aria-label="Search online assets"
+      /></label>
+
+      <div id="createSteps" aria-label="Material creation progress">
+        <span><b>1</b>Source</span><i data-lucide="chevron-right"></i>
+        <span><b>2</b>Color &amp; maps</span><i data-lucide="chevron-right"></i>
+        <span><b>3</b>Preview</span>
+      </div>
+      <div class="headerActions">
+        <button id="downloads" title="Downloads">
+          <i data-lucide="download"></i><span id="downloadCount" hidden></span>
+        </button>
+        <button id="reload" title="Rescan"><i data-lucide="refresh-cw"></i></button>
+        <button id="settings" title="Settings"><i data-lucide="settings"></i></button>
+      </div>
+    </header>
+    <div id="rail">
+      <button id="local" class="chosen"><i data-lucide="hard-drive"></i>Local</button>
+      <button id="browse"><i data-lucide="globe"></i>Online</button>
+      <button id="create" aria-controls="creator"><i data-lucide="wand-sparkles"></i>Create</button>
+      <div class="grow"></div>
+      <button id="integration" title="Blender integration"><i data-lucide="plug"></i>Blender</button>
+    </div>
+    <aside>
+      <h2>Local library</h2>
+      <nav id="types"></nav>
+      <div class="row folderLabel">
+        Folders
+        <div class="grow"></div>
+        <button id="newFolder" title="New subfolder"><i data-lucide="folder-plus"></i></button>
+        <button id="add" title="Add folder"><i data-lucide="plus"></i></button>
+      </div>
+      <nav id="folders"></nav>
+      <div class="grow"></div>
+      <footer>
+        <div id="progress"></div>
+        <i data-lucide="database"></i><span id="status">Preparing library…</span>
+      </footer>
+    </aside>
+    <main>
+      <div class="crumbs">
+        <button id="home" title="All assets"><i data-lucide="library"></i></button
+        ><i data-lucide="chevron-right"></i> <span id="heading">All assets</span><span id="count"></span>
+        <div class="grow"></div>
+        <label id="within"
+          ><i data-lucide="search"></i
+          ><input
+            type="search"
+            id="folderQuery"
+            title="Search this folder"
+            placeholder="Filter folder"
+            aria-label="Search folder"
+        /></label>
+        <div id="density" role="radiogroup" aria-label="Thumbnail size">
+          <label title="Small thumbnails"
+            ><input type="radio" name="density" value="115" aria-label="Small thumbnails"
+          /></label>
+          <label title="Medium thumbnails"
+            ><input type="radio" name="density" value="178" checked aria-label="Medium thumbnails"
+          /></label>
+          <label title="Large thumbnails"
+            ><input type="radio" name="density" value="280" aria-label="Large thumbnails"
+          /></label>
+        </div>
+      </div>
+      <section id="filters">
+        <div id="chips"></div>
+        <select id="extension" aria-label="Extension"></select>
+        <div class="grow"></div>
+
+        <select id="order" aria-label="Sort">
+          <option>Name A–Z</option>
+          <option selected>Modified</option>
+          <option>Largest</option>
+        </select>
+      </section>
+      <div id="scroll">
+        <div id="resultsBar" hidden>
+          <button id="clearSimilar"><i data-lucide="x"></i><span data-label></span></button>
+          <button id="online"><i data-lucide="globe"></i>Online matches</button>
+        </div>
+        <div id="grid"></div>
+        <div id="empty" hidden><i data-lucide="search-x"></i>No matching assets</div>
+      </div>
+    </main>
+    <article>
+      <div class="noSelection">
+        <i data-lucide="package-open"></i><span>Select an asset to preview</span>
+      </div>
+      <div id="detail" hidden>
+        <section>
+          <h2 id="name"></h2>
+          <div class="grow"></div>
+          <button id="fav" title="Favorite"><i data-lucide="star"></i></button>
+        </section>
+        <p id="description"></p>
+        <div id="clipPreview" hidden>
+          <canvas id="poseView" width="600" height="480" title="Drag to rotate the skeleton"></canvas>
+          <section>
+            <button id="clipPlay" title="Play"></button
+            ><input id="seek" type="range" aria-label="Animation frame" min="0" value="0" /><output
+              id="frame"
+            ></output>
+          </section>
+          <p id="timing"></p>
+          <select id="rig" aria-label="Preview skeleton">
+            <button type="button"><selectedcontent></selectedcontent></button>
+          </select>
+          <p id="match"></p>
+          <p>Select a compatible character in Blender, then drop the clip into the viewport.</p>
+        </div>
+        <div id="stage">
+          <img id="still" alt="" hidden /><canvas id="canvas" hidden></canvas><span id="error"></span>
+          <button id="expand" title="Expand viewer"><i data-lucide="maximize"></i></button>
+        </div>
+        <div class="modes">
+          <button id="previewMode" title="Thumbnail"><i data-lucide="image"></i></button>
+          <button id="live" title="Interactive preview"><i data-lucide="orbit"></i>3D</button>
+          <div class="grow"></div>
+          <button id="send" title="Prepare for Blender add-on"><i data-lucide="box"></i>Blender</button>
+        </div>
+        <div id="viewerTools" role="group" aria-label="3D viewer controls">
+          <section class="tools">
+            <button id="reset" title="Reset view and exposure" aria-label="Reset view and exposure">
+              <i data-lucide="rotate-ccw"></i>
+            </button>
+            <button id="wire" title="Wireframe" aria-label="Wireframe" aria-pressed="false">
+              <i data-lucide="box"></i><span>Wireframe</span>
+            </button>
+            <button id="flat" title="Toggle flat view" aria-label="Flat view" aria-pressed="false">
+              <i data-lucide="layers"></i><span>Flat</span>
+            </button>
+            <div class="exposureControl" role="group" aria-label="Exposure">
+              <i data-lucide="sun"></i>
+              <button id="dimmer" title="Decrease exposure" aria-label="Decrease exposure">
+                <i data-lucide="minus"></i>
+              </button>
+              <input
+                id="exposure"
+                aria-label="Exposure"
+                type="number"
+                min="0.1"
+                max="3"
+                step="0.05"
+                value="1.00"
+              />
+              <button id="brighter" title="Increase exposure" aria-label="Increase exposure">
+                <i data-lucide="plus"></i>
+              </button>
+            </div>
+          </section>
+          <section class="lighting">
+            <button id="spin" title="Turntable" aria-label="Turntable" aria-pressed="false">
+              <i data-lucide="orbit"></i><span>Spin</span>
+            </button>
+            <select id="light" title="Environment lighting" aria-label="Environment lighting">
+              <button type="button"><selectedcontent></selectedcontent></button>
+            </select>
+            <select id="tiling" title="Texture repeat" aria-label="Texture repeat">
+              <option value="1">1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+              <option value="8">8×</option>
+            </select>
+            <button
+              id="capture"
+              title="Save current view as thumbnail"
+              aria-label="Save current view as thumbnail"
+            >
+              <i data-lucide="camera"></i><span>Save thumbnail</span>
+            </button>
+          </section>
+        </div>
+        <div class="info">
+          <details open>
+            <summary><i data-lucide="info"></i>Properties<i data-lucide="chevron-down"></i></summary>
+            <div class="group">
+              <small>Location</small> <button id="reveal"></button>
+              <p id="properties"></p>
+            </div>
+          </details>
+          <details open>
+            <summary>
+              <i data-lucide="files"></i><span id="fileLabel">Files</span
+              ><i data-lucide="chevron-down"></i>
+            </summary>
+            <div id="files"></div>
+          </details>
+          <details open>
+            <summary><i data-lucide="tags"></i>Tags<i data-lucide="chevron-down"></i></summary>
+            <div class="group">
+              <div id="tags"></div>
+              <input id="tag" placeholder="Add tags, then press Enter" />
+            </div>
+          </details>
+          <button class="full" id="similar"><i data-lucide="scan-search"></i>Find similar assets</button>
+          <details>
+            <summary>
+              <i data-lucide="ellipsis"></i>More actions<i data-lucide="chevron-down"></i>
+            </summary>
+            <div class="group">
+              <button class="full" id="launch">
+                <i data-lucide="external-link"></i><span data-label>Open in new Blender scene</span>
+              </button>
+              <button id="copy" class="full">
+                <i data-lucide="copy"></i><span data-label>Copy asset to folder</span>
+              </button>
+              <button id="share" class="full" hidden>
+                <i data-lucide="folder-sync"></i><span data-label>Copy to synced assets</span>
+              </button>
+              <button id="render" class="full"><i data-lucide="camera"></i>Render thumbnail</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </article>
+    <div id="catalog" hidden>
+      <aside>
+        <h2>Online library</h2>
+        <nav id="sources"></nav>
+        <div class="grow"></div>
+        <button id="destinationSettings"><i data-lucide="folder"></i>Download location</button>
+      </aside>
+      <main>
+        <div class="crumbs">
+          <i data-lucide="globe"></i><span id="webTitle">All online assets</span
+          ><span id="webCount"></span>
+          <div class="grow"></div>
+          <select id="webSort" aria-label="Sort online assets">
+            <option>Recommended</option>
+            <option>Name A–Z</option>
+            <option>Name Z–A</option>
+          </select>
+        </div>
+        <section id="webFilters">
+          <div id="webChips"></div>
+          <button id="webReset" title="Reset filters" aria-label="Reset filters">
+            <i data-lucide="rotate-ccw"></i><span data-label>Reset filters</span>
+          </button>
+        </section>
+        <p id="catalogInfo" hidden></p>
+        <div id="webScroll">
+          <div id="onlineGrid"></div>
+          <div id="webEmpty" hidden>
+            <i data-lucide="search-x"></i>No matching assets. Try a different search or reset filters.
+          </div>
+        </div>
+        <section id="pagination">
+          <button id="pageBack"><i data-lucide="chevron-left"></i>Previous</button
+          ><span id="pageIndex"></span
+          ><button id="pageNext">Next<i data-lucide="chevron-right"></i></button>
+        </section>
+      </main>
+      <article>
+        <div class="noSelection">
+          <i data-lucide="package-open"></i><span>Select an asset to preview</span>
+        </div>
+        <div id="webInspect" hidden>
+          <div id="providerLabel"></div>
+          <h2 id="webName"></h2>
+          <p id="webType"></p>
+          <div id="webHero"><img id="webImage" alt="" /></div>
+          <div id="webTags"></div>
+          <label id="formatLabel" for="webFormat">Download format</label>
+          <select class="full" id="webFormat" aria-label="Download format">
+            <button type="button"><selectedcontent></selectedcontent></button>
+          </select>
+          <button class="full primary" id="getAsset">Download</button>
+          <button id="openLocal" class="full" hidden>
+            <i data-lucide="hard-drive"></i><span data-label>View in Local</span>
+          </button>
+          <p id="webMessage" role="status"></p>
+          <button class="full" id="openProvider">View on provider site</button>
+        </div>
+      </article>
+    </div>
+    <dialog id="transferDialog">
+      <form method="dialog">
+        <h2><i data-lucide="download"></i>Downloads</h2>
+        <div class="grow"></div>
+        <button aria-label="Close"><i data-lucide="x"></i></button>
+      </form>
+      <div id="transferRows"></div>
+      <p id="downloadPath"></p>
+      <button id="chooseDownload">
+        <i data-lucide="folder-open"></i><span data-label>Change download folder</span>
+      </button>
+    </dialog>
+    <dialog id="imageSearch" aria-labelledby="imageSearchTitle" closedby="any">
+      <section>
+        <h2 id="imageSearchTitle"><i data-lucide="scan-search"></i>Image Search</h2>
+        <div class="grow"></div>
+        <button id="dismissPhoto" title="Close image search"><i data-lucide="x"></i></button>
+      </section>
+      <div id="dropPhoto">
+        <h3 id="photoPrompt">Drag &amp; drop an image here</h3>
+        <p>Find similar assets with a JPG, PNG, GIF, WebP,<br />AVIF, HEIC, TIFF or DDS image.</p>
+        <button id="choosePhoto" class="primary" autofocus>
+          <i data-lucide="image"></i>Choose Image
+        </button>
+        <input
+          type="file"
+          id="reference"
+          accept=".jpg,.jpeg,.png,.gif,.webp,.avif,.heic,.heif,.tiff,.tif,.dds"
+          hidden
+        />
+        <div id="photoStatus" role="status"></div>
+      </div>
+    </dialog>
+    <dialog id="options">
+      <h2><i data-lucide="settings"></i>Library settings</h2>
+      <div id="preferences" role="group" aria-label="Settings pages">
+        <button data-page="general"><i data-lucide="sliders-horizontal"></i>General</button>
+        <button data-page="blender"><i data-lucide="plug"></i>Blender</button>
+        <button data-page="syncing"><i data-lucide="folder-sync"></i>Sync</button>
+      </div>
+      <div id="general">
+        <h4>Downloads</h4>
+        <p id="settingsPath"></p>
+        <button id="choosePath">
+          <i data-lucide="folder-open"></i><span data-label>Change folder</span>
+        </button>
+        <h4>Folder updates</h4>
+        <label><input type="checkbox" id="watch" /> Refresh automatically when files change</label>
+        <h4>Thumbnails</h4>
+        <button id="batch">
+          <i data-lucide="camera"></i><span data-label>Render all visible results</span>
+        </button>
+      </div>
+      <div id="blender" hidden>
+        <h4 id="blenderSection">Blender integration</h4>
+        <p id="path"></p>
+        <button id="locate">
+          <i data-lucide="folder-search"></i><span data-label>Locate Blender</span></button
+        ><button id="addon">
+          <i data-lucide="file-box"></i><span data-label>Show add-on file</span>
+        </button>
+        <div>
+          <label
+            ><input id="blenderDrag" type="checkbox" /> Drag cards to Blender using the add-on</label
+          >
+        </div>
+        <section id="bridgeControls">
+          <select id="bridgeVersion" aria-label="Blender version"></select>
+          <button id="installBridge">Install bridge</button><button id="removeBridge">Remove</button>
+        </section>
+        <p id="bridgeStatus" role="status"></p>
+        <p>
+          Restart Blender after installing the bridge. Drag a Local or free Online card into the 3D
+          Viewport. Click to place the model or pick a mesh with the texture eyedropper. Shift-click to
+          repeat. Esc or right-click to finish. Select an online card first to choose its format.
+        </p>
+      </div>
+      <div id="syncing" hidden>
+        <h4>Sync library</h4>
+        <p id="syncpath"></p>
+        <button id="sync"><i data-lucide="folder-sync"></i><span data-label></span></button>
+      </div>
+      <form method="dialog"><button class="primary">Done</button></form>
+    </dialog>
+    <dialog id="organize">
+      <h2 id="organizeTitle"></h2>
+      <h4 id="destinationLabel"></h4>
+      <select id="destination" aria-labelledby="destinationLabel" class="full">
+        <button type="button"><selectedcontent></selectedcontent></button>
+      </select>
+      <input id="subfolder" class="full" placeholder="New folder name" />
+      <p id="copyInfo"></p>
+      <form method="dialog">
+        <button>Cancel</button
+        ><button class="primary" type="button" id="organizeSave">
+          <i data-lucide="check"></i><span data-label>Save</span>
+        </button>
+      </form>
+    </dialog>
+    <div id="creator" role="main" aria-labelledby="pbrTitle" hidden>
+      <div class="createBody">
+        <h1 id="pbrTitle">Create PBR textures</h1>
+        <p id="pbrIntro">
+          Start with a photo or describe a surface. Pick a color map, then build the material.
+        </p>
+        <div id="pbrSource">
+          <div id="pbrDrop">
+            <button id="pbrUpload"><i data-lucide="image"></i>Choose an image</button>
+            <span id="pbrHint">or drop or paste one here</span>
+            <input
+              id="pbrInput"
+              type="file"
+              hidden
+              accept=".jpg,.jpeg,.png,.webp,.gif,.tiff,.tif,.dds,.avif,.heic,.heif"
+            />
+            <div id="pbrThumb" hidden>
+              <img alt="Reference" /><button id="pbrClear" title="Remove reference">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+            <textarea
+              id="pbrPrompt"
+              rows="2"
+              maxlength="4000"
+              placeholder="Describe a surface, like weathered copper with pale turquoise patina…"
+              aria-label="Material description"
+            ></textarea>
+          </div>
+          <section class="pbrRow">
+            <span>Try a sample</span>
+            <div id="pbrSamples"></div>
+            <div class="grow"></div>
+            <button id="pbrSelected" hidden>Use selected image</button>
+          </section>
+          <section class="pbrRow">
+            <select id="provider" aria-label="Image provider">
+              <option value="vertex">Vertex AI</option>
+              <option value="express">Vertex Express</option>
+              <option value="gemini">Gemini API</option>
+              <option value="openai">OpenAI</option>
+              <option value="router">OpenRouter</option>
+            </select>
+            <button id="providerSettings" title="Provider settings">
+              <i data-lucide="settings"></i>
+            </button>
+            <select id="pbrCount" aria-label="Initial color maps">
+              <option value="1">1 color map</option>
+              <option value="2">2 color maps</option>
+              <option value="3">3 color maps</option>
+              <option value="4" selected>4 color maps</option>
+              <option value="5">5 color maps</option>
+              <option value="6">6 color maps</option>
+              <option value="7">7 color maps</option>
+              <option value="8">8 color maps</option>
+            </select>
+            <div class="grow"></div>
+            <button id="useOriginal">Use original</button>
+            <button id="pbrAI" class="primary"><i data-lucide="sparkles"></i>Generate colors</button>
+          </section>
+          <p id="pbrCost"></p>
+        </div>
+        <div id="pbrReview" hidden>
+          <section class="pbrRow">
+            <button id="pbrBack"><i data-lucide="chevron-left"></i>Input</button
+            ><strong>Choose a color map</strong>
+            <div class="grow"></div>
+            <span id="choiceCount"></span>
+            <button id="resumeColors" hidden>Resume colors</button>
+          </section>
+          <div id="pbrChoices"></div>
+          <section class="pbrRow" id="mapMethod">
+            <strong>Generate PBR maps</strong>
+            <div class="grow"></div>
+            <button id="mapLocal" aria-pressed="true"><i data-lucide="hard-drive"></i>Local</button>
+            <button id="mapCloud" aria-pressed="false"><i data-lucide="sparkles"></i>AI</button>
+            <button id="mapSettings" title="Provider settings" hidden>
+              <i data-lucide="settings"></i>
+            </button>
+          </section>
+          <section class="pbrRow">
+            <select id="pbrSize" aria-label="Resolution">
+              <option value="512">512 px</option>
+              <option value="1024" selected>1K</option>
+              <option value="2048">2K</option>
+            </select>
+            <select id="pbrMetal" aria-label="Material type">
+              <option value="0">Non-metal</option>
+              <option value="1">Metal</option>
+            </select>
+            <select id="pbrFinish" aria-label="Surface finish">
+              <option value=".25">Glossy</option>
+              <option value=".55" selected>Satin</option>
+              <option value=".82">Matte</option>
+            </select>
+            <select id="pbrRelief" aria-label="Relief">
+              <option value="1">Soft relief</option>
+              <option value="3" selected>Medium relief</option>
+              <option value="7">Strong relief</option>
+              <option value="-3">Inverted relief</option>
+            </select>
+            <label><input type="checkbox" id="pbrTile" checked />Blend edges</label>
+          </section>
+          <section class="pbrRow">
+            <input
+              id="pbrName"
+              placeholder="Optional name · auto-named if blank"
+              aria-label="Material name"
+              maxlength="70"
+            /><button id="buildMaps" class="primary">
+              <i data-lucide="layers"></i><span id="buildLabel">Create maps locally</span>
+            </button>
+          </section>
+          <p id="mapCost"></p>
+          <div id="pbrMaps"></div>
+          <div id="materialResult" hidden>
+            <canvas
+              id="materialPreview"
+              aria-label="Generated material preview"
+              title="Drag to rotate"
+            ></canvas>
+            <div>
+              <strong id="generatedName"></strong>
+              <p id="materialPath"></p>
+              <section>
+                <button id="materialFlat">
+                  <i data-lucide="layers"></i><span data-label>Flat view</span>
+                </button>
+                <button id="saveMaps" class="primary" hidden>
+                  <i data-lucide="library"></i>View in library
+                </button>
+              </section>
+            </div>
+          </div>
+        </div>
+        <p id="autosaveInfo"></p>
+        <button id="retrySave" hidden>Retry save</button>
+        <p id="pbrStatus" role="status"></p>
+        <button id="pbrStop" hidden>Stop generation</button>
+      </div>
+    </div>
+    <dialog id="credentials" aria-labelledby="providerTitle">
+      <h2 id="providerTitle"></h2>
+      <p id="authHelp"></p>
+      <label>Image model<input id="modelName" spellcheck="false" /></label>
+      <div id="cloudFields">
+        <label
+          >Project ID<input id="cloudProject" spellcheck="false" placeholder="my-cloud-project"
+        /></label>
+        <label>Location<input id="cloudLocation" spellcheck="false" /></label>
+      </div>
+      <label id="keyField"
+        >API key<input id="providerKey" type="password" autocomplete="off" spellcheck="false"
+      /></label>
+      <p id="authError" role="alert"></p>
+      <section>
+        <button id="forgetKey">Forget key</button>
+        <div class="grow"></div>
+        <button id="authCancel">Cancel</button
+        ><button id="authSave" class="primary">Save settings</button>
+      </section>
+    </dialog>
+    <div id="toast" hidden></div>
+    <script src="dist.js"></script>
+  </body>
+</html>
