@@ -1,6 +1,7 @@
+const { directModel } = require('./formats.cjs')
 function lane(a) {
   if (a.type === 'Image') return 0
-  if (a.type === 'Model' && !['glb', 'cast', 'obj', 'ply', 'stl'].includes(a.ext)) return 2
+  if (a.type === 'Model' && !directModel(a.ext)) return 2
   return 1
 }
 

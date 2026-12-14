@@ -745,6 +745,10 @@ footer,
   opacity: 0;
   padding: 6px;
 }
+.card .renameCard {
+  left: 8px;
+  right: auto;
+}
 .card:hover button,
 .card button.active,
 .card button:focus-visible {
@@ -1205,6 +1209,466 @@ dialog {
   padding: 23px;
   color: var(--fg);
   box-shadow: 0 16px 65px #000a;
+}
+#duplicateDialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(850px, 94vw);
+  padding: 20px 24px 0;
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+#duplicateDialog:has(#duplicateTools:not([hidden])) {
+  height: min(820px, 90vh);
+}
+#duplicateDialog button {
+  margin: 0;
+}
+#duplicateDialog select > button {
+  display: contents;
+}
+#duplicateDialog #duplicateTitle {
+  font-size: 21px;
+}
+#duplicateTitle svg {
+  color: #9addc7;
+}
+#duplicateDialog #duplicateNew,
+#duplicateDialog #duplicateClear {
+  background: transparent;
+  border-color: transparent;
+}
+#duplicateControls {
+  margin: 18px 0 0;
+  gap: 10px;
+  color: var(--muted);
+}
+#duplicateScope {
+  flex: 1;
+  color: var(--fg);
+  background: var(--tile);
+}
+#duplicateContext {
+  margin: 7px 0 14px;
+  overflow-wrap: anywhere;
+  max-height: 4.6em;
+  overflow: auto;
+}
+#duplicateIntro {
+  display: flex;
+  gap: 10px;
+  background: #1d2322;
+  padding: 12px 14px;
+  border-radius: 10px;
+  align-items: center;
+  color: #9addc7;
+}
+#duplicateIntro p {
+  margin: 0;
+  color: #c2d4ce;
+}
+#duplicateProgress {
+  width: 100%;
+  height: 6px;
+  accent-color: #94dbc0;
+}
+#duplicateStatus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 0 14px;
+  border-top: 1px solid var(--line);
+}
+#duplicateStatus:empty {
+  display: none;
+}
+.duplicateMetric {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  color: #bcbcbc;
+}
+.duplicateMetric b {
+  font-size: 21px;
+  color: var(--fg);
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+.duplicateMetric + .duplicateMetric {
+  border-left: 1px solid var(--border);
+  padding-left: 16px;
+  margin-left: 6px;
+}
+.duplicateMetric + .duplicateMetric b,
+.duplicateSavings,
+#duplicateStatus svg {
+  color: #94dbc0;
+}
+.duplicateNote {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+#duplicateTools {
+  padding-bottom: 14px;
+}
+#duplicateTools > .row {
+  flex: 1;
+  min-width: 0;
+  background: #0f0f0f;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0 10px;
+  color: var(--muted);
+}
+#duplicateTools > .row:focus-within {
+  border-color: #777;
+}
+#duplicateTools #duplicateSearch {
+  background: transparent;
+  border: none;
+  padding: 7px 0;
+  width: 100%;
+  outline: none;
+  color: var(--fg);
+}
+#duplicateSelected[aria-pressed="true"] {
+  color: #ffbeb6;
+  border-color: #965352;
+  background: #382326;
+}
+#duplicateFilter {
+  width: 100%;
+}
+#duplicateChoices {
+  max-height: 22vh;
+  overflow: auto;
+}
+#duplicateChoices label {
+  overflow-wrap: anywhere;
+}
+#duplicateChoices input,
+#duplicateResults input {
+  flex: none;
+}
+.duplicatePreview {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #101010;
+  color: #777;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.duplicatePreview img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+}
+#duplicateResults .row:hover {
+  background: #222;
+}
+#duplicateResults .row:has(:checked) {
+  background: #302022;
+}
+.duplicateState {
+  color: #94dbc0;
+  font-size: 12px;
+}
+#duplicateResults .row:has(:checked) .duplicateState {
+  color: #ffbeb6;
+}
+#duplicateResults input {
+  accent-color: #ffa99d;
+  cursor: pointer;
+}
+#duplicateResults input:disabled {
+  cursor: default;
+}
+#duplicateDialog form {
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  margin: 14px -24px 0;
+  padding: 14px 24px;
+  background: #191919;
+}
+#duplicateSummary {
+  color: #ccc;
+  font-size: 12px;
+}
+#duplicateRecycle:enabled {
+  border-color: #8d4844;
+  background: #472623;
+  color: #ffc4bd;
+}
+#duplicateRecycle:enabled:hover {
+  background: #61312d;
+}
+#settings.scanning {
+  color: #88d9bc;
+}
+#duplicateResults {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+  scrollbar-gutter: stable;
+  padding-right: 5px;
+}
+#duplicateResults:empty {
+  flex: none;
+}
+#duplicateResults section {
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #191919;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+#duplicateResults h4 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: #eee;
+  background: #242424;
+}
+.duplicateEach {
+  font-weight: 400;
+  color: var(--muted);
+}
+#duplicateResults .row {
+  gap: 12px;
+  padding: 10px 14px;
+}
+#duplicateResults .row + .row {
+  border-top: 1px solid var(--line);
+}
+#duplicateResults p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #aeaeae;
+}
+#duplicateResults p b {
+  display: block;
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+#duplicateResults .row button {
+  padding: 8px;
+  color: #ccc;
+}
+#duplicateResults button {
+  flex-shrink: 0;
+}
+#duplicateResults > button {
+  width: 100%;
+}
+@container (max-width: 540px) {
+  #duplicateResults .duplicatePreview,
+  #duplicateControls > span,
+  .duplicateEach {
+    display: none;
+  }
+  #duplicateResults .row {
+    gap: 7px;
+    padding: 9px;
+  }
+  #duplicateTools {
+    flex-wrap: wrap;
+  }
+  #duplicateTools > .row {
+    flex-basis: 100%;
+  }
+  #duplicateSort {
+    flex: 1;
+  }
+  .duplicateMetric {
+    flex-direction: column;
+    gap: 0;
+    font-size: 12px;
+  }
+  #duplicateSummary {
+    max-width: 100%;
+  }
+}
+#renameDialog {
+  width: min(560px, 94vw);
+  padding: 22px 24px 0;
+  overflow-wrap: anywhere;
+}
+#renameTitle {
+  font-size: 21px;
+  margin-bottom: 17px;
+}
+#renameTitle svg,
+#renamePreview {
+  color: #94dbc0;
+}
+#renameSource {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #1b1b1b;
+  padding: 12px;
+  gap: 14px;
+}
+#renameThumb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  background: #101010;
+  border-radius: 8px;
+  overflow: hidden;
+}
+#renameThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#renameThumb svg {
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+}
+#renameCurrent {
+  font-size: 15px;
+  font-weight: 600;
+}
+#renamePath {
+  margin: 3px 0 0;
+  max-height: 4.65em;
+  overflow: auto;
+}
+#renameLabel {
+  margin: 12px 0 4px;
+}
+#renameLabel label {
+  color: var(--fg);
+  font-weight: 600;
+  margin: 0;
+}
+#renameReset {
+  background: transparent;
+  border: 0;
+  font-size: 12px;
+  margin: 0;
+  padding: 6px;
+  gap: 5px;
+}
+#renameReset svg {
+  width: 13px;
+}
+#renameField {
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #101010;
+  overflow: hidden;
+}
+#renameField:focus-within {
+  border-color: #94dbc0;
+  box-shadow: 0 0 0 3px #94dbc014;
+}
+#renameField:has([aria-invalid=true]) {
+  border-color: #ffab95;
+  box-shadow: none;
+}
+#renameDialog #renameStem {
+  flex: 1;
+  min-width: 0;
+  outline: none;
+  border: 0;
+  background: transparent;
+  padding: 11px 13px;
+  font-size: 15px;
+}
+#renameExt {
+  padding: 0 14px;
+  border-left: 1px solid var(--border);
+  color: #bcbcbc;
+  background: #202020;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+}
+#renameFeedback {
+  min-height: 29px;
+  padding: 7px 0 4px;
+  font-size: 12px;
+}
+#renamePreview {
+  gap: 6px;
+  user-select: text;
+}
+#renameError {
+  color: #ffab95;
+  margin: 0;
+}
+#renameRelated {
+  border-top: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+#renameCount,
+.renameRole {
+  background: #292929;
+  color: #bbb;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 12px;
+}
+#renameRefs {
+  max-height: 19vh;
+  overflow: auto;
+}
+#renameRefs .row {
+  padding: 6px 0;
+  gap: 10px;
+}
+.renameRole {
+  max-width: 36%;
+  flex: none;
+}
+#renameRefs p {
+  margin: 0;
+}
+#renameRefs b {
+  color: #dedede;
+  display: block;
+  font-weight: 500;
+}
+#renameNotice {
+  align-items: flex-start;
+  gap: 10px;
+  background: #27231d;
+  border-radius: 10px;
+  padding: 11px 13px;
+  color: #e7bd86;
+}
+#renameNotice p {
+  margin: 0;
+  color: #d8c3a7;
+}
+#renameForm {
+  position: sticky;
+  bottom: 0;
+  margin: 18px -24px 0;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+  background: #191919;
+}
+#renameForm button {
+  margin: 0;
+  padding: 8px 15px;
 }
 dialog::backdrop {
   background: #0009;

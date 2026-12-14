@@ -235,6 +235,10 @@
               <button class="full" id="launch">
                 <i data-lucide="external-link"></i><span data-label>Open in new Blender scene</span>
               </button>
+              <button id="rename" class="full" title="Rename source file (F2)">
+                <i data-lucide="pencil"></i>Rename source file
+              </button>
+              <button id="checkCopies" class="full"><i data-lucide="copy"></i>Find copies of this asset</button>
               <button id="copy" class="full">
                 <i data-lucide="copy"></i><span data-label>Copy asset to folder</span>
               </button>
@@ -307,6 +311,57 @@
         </div>
       </article>
     </div>
+    <dialog id="duplicateDialog" aria-labelledby="duplicateTitle">
+      <div class="row">
+        <h2 id="duplicateTitle"><i data-lucide="copy"></i>Duplicate files</h2>
+        <div class="grow"></div>
+        <button id="duplicateNew" hidden><i data-lucide="plus"></i>New scan</button>
+      </div>
+      <div class="row" id="duplicateControls">
+        <span>Compare</span>
+        <select id="duplicateScope" aria-label="Scan scope">
+          <button type="button"><selectedcontent></selectedcontent></button>
+          <option value="asset">Selected asset with library</option>
+          <option value="folder">Files in current folder</option>
+          <option value="pick">Choose assets to compare</option>
+          <option value="all">All files in library</option>
+        </select>
+        <button class="primary" id="duplicateRetry">Start scan</button>
+        <button id="duplicateStop" hidden>Cancel scan</button>
+      </div>
+      <p id="duplicateContext"></p>
+      <div id="duplicatePicker" hidden>
+        <input id="duplicateFilter" type="search" placeholder="Filter by name or path" aria-label="Filter assets" />
+        <div id="duplicateChoices"></div>
+      </div>
+      <div id="duplicateIntro">
+        <i data-lucide="info"></i>
+        <p>Checks for identical files, including texture maps and previews. You choose which copies to recycle after the scan.</p>
+      </div>
+      <progress id="duplicateProgress" aria-label="Scan progress" hidden></progress>
+      <div id="duplicateStatus" role="status"></div>
+      <div class="row" id="duplicateTools" hidden>
+        <div class="row">
+          <i data-lucide="search"></i>
+          <input type="search" id="duplicateSearch" aria-label="Filter groups by filename or folder" placeholder="Filter by filename or folder" />
+        </div>
+        <select id="duplicateSort" aria-label="Sort duplicate groups">
+          <button type="button"><selectedcontent></selectedcontent></button>
+          <option value="savings">Most space</option>
+          <option value="copies">Most copies</option>
+          <option value="name">Filename</option>
+        </select>
+        <button id="duplicateSelected" aria-pressed="false">Selected only</button>
+      </div>
+      <div id="duplicateResults"></div>
+      <form method="dialog">
+        <span id="duplicateSummary" aria-live="polite"></span>
+        <button type="button" id="duplicateClear" hidden>Clear</button>
+        <div class="grow"></div>
+        <button id="duplicateClose">Close</button>
+        <button type="button" id="duplicateRecycle" hidden>Move to Recycle Bin</button>
+      </form>
+    </dialog>
     <dialog id="transferDialog">
       <form method="dialog">
         <h2><i data-lucide="download"></i>Downloads</h2>
@@ -359,6 +414,8 @@
         <button id="batch">
           <i data-lucide="camera"></i><span data-label>Render all visible results</span>
         </button>
+        <h4>Library maintenance</h4>
+        <button id="duplicates"><i data-lucide="copy"></i><span data-label>Find duplicates</span></button>
       </div>
       <div id="blender" hidden>
         <h4 id="blenderSection">Blender integration</h4>
@@ -390,6 +447,46 @@
         <button id="sync"><i data-lucide="folder-sync"></i><span data-label></span></button>
       </div>
       <form method="dialog"><button class="primary">Done</button></form>
+    </dialog>
+    <dialog id="renameDialog" aria-labelledby="renameTitle">
+      <h2 id="renameTitle"><i data-lucide="pencil"></i>Rename source file</h2>
+      <div class="row" id="renameSource">
+        <div id="renameThumb"></div>
+        <div>
+          <b id="renameCurrent"></b>
+          <p id="renamePath"></p>
+        </div>
+      </div>
+      <div class="row" id="renameLabel">
+        <label for="renameStem">New filename</label>
+        <div class="grow"></div>
+        <button type="button" id="renameReset"><i data-lucide="rotate-ccw"></i>Reset</button>
+      </div>
+      <div class="row" id="renameField">
+        <input id="renameStem" form="renameForm" required autocomplete="off" spellcheck="false"
+          aria-describedby="renameExt renameError" autofocus />
+        <span id="renameExt" title="The file extension stays the same"></span>
+      </div>
+      <div id="renameFeedback">
+        <p id="renameError" role="alert"></p>
+        <div class="row" id="renamePreview" hidden>
+          <i data-lucide="circle-check"></i><span id="renameResult"></span>
+        </div>
+      </div>
+      <details id="renameRelated">
+        <summary>
+          <i data-lucide="files"></i>Related files <span id="renameCount"></span>
+          <i data-lucide="chevron-down"></i>
+        </summary>
+        <div id="renameRefs"></div>
+      </details>
+      <div class="row" id="renameNotice">
+        <i data-lucide="info"></i><p id="renameWarning"></p>
+      </div>
+      <form id="renameForm">
+        <button type="button" id="renameCancel">Cancel</button>
+        <button type="submit" class="primary" id="renameSave"><i data-lucide="check"></i><span data-label>Rename</span></button>
+      </form>
     </dialog>
     <dialog id="organize">
       <h2 id="organizeTitle"></h2>

@@ -1,4 +1,6 @@
 import { JobQueue, lane } from '../shared/jobs.cjs'
+import { filenameError } from '../shared/filename.cjs'
+import { isModel, previewOnly } from '../shared/formats.cjs'
 import { ddsBitmap } from './dds'
 import { showClip, clipTile } from './animation'
 const renderable = (a) => !['Substance', 'Animation'].includes(a.type)
@@ -6,6 +8,7 @@ import { setupMotion, revealPreview, favoritePulse } from './motion'
 import { icon, mountIcons, categoryIcon } from './icons'
 import { samples } from './generate'
 import { studio } from './viewer'
+import { setupDuplicates } from './duplicates'
 const $ = (id) => document.getElementById(id)
 const call = opd.call
 const types = {
@@ -32,6 +35,7 @@ const el = (tag, value, cls) => {
   return e
 }
 let timer
+setupDuplicates($, el, () => ({ folder, selected, items, activeIds }), refresh, toast)
 function toast(s) {
   text('toast', s)
   $('toast').hidden = false
@@ -205,6 +209,12 @@ function navigation() {
 $('local').onclick = $('home').onclick = () => chooseFolder('')
 $('integration').onclick = () => settings('blender')
 $('folderQuery').oninput = () => redraw()
+function kindLabel(a) {
+  if (a.gaussian || a.ext === 'splat') return 'Gaussian splat'
+  if (a.ext === 'vdb') return 'OpenVDB volume'
+  if (a.ext === '3mf') return '3MF print model'
+  return a.type
+}
 function matches(a, key) {
   if (key === 'Project') return a.ext === 'blend'
   return key === 'All assets' || (key === 'Favorites' ? meta(a).favorite : a.type === key)
@@ -264,7 +274,7 @@ function redraw(resetScroll = true) {
       terms.every(
         (t) =>
           !t ||
-          (a.searchText ??= [a.name, a.file, a.type, ...tags(a)].join(' ').toLowerCase()).includes(t),
+          (a.searchText ??= [a.name, a.file, a.type, kindLabel(a), ...tags(a)].join(' ').toLowerCase()).includes(t),
       ),
   )
   if (ranking)
@@ -320,7 +330,7 @@ function drawWindow(force = false, offset) {
     const card = el('div', '', 'card')
     card.id = 'a' + a.id
     card.dataset.key = a.key
-    card.title = a.name + (cfg.blenderDrag && a.type !== 'Substance' ? ' · Drag into Blender' : '')
+    card.title = a.name + (cfg.blenderDrag && a.type !== 'Substance' && !previewOnly(a) ? ' · Drag into Blender' : '')
     card.classList.toggle('selected', selected === a)
     card.draggable = true
     card.ondragstart = (e) => {
@@ -333,7 +343,7 @@ function drawWindow(force = false, offset) {
       sub = el('small')
 
     sub.append(
-      a.type +
+      kindLabel(a) +
         '  ·  ' +
         a.ext.toUpperCase() +
         (a.type === 'Material' ? '  ·  ' + Object.keys(a.maps).length + ' files' : ''),
@@ -349,7 +359,15 @@ function drawWindow(force = false, offset) {
     }
     const blank = el('div', '', 'placeholder')
     blank.append(icon(types[a.type]))
-    card.append(blank, cap, star)
+    const rename = el('button', '', 'renameCard')
+    rename.append(icon('pencil'))
+    rename.title = 'Rename source file (F2)'
+    rename.setAttribute('aria-label', 'Rename ' + basename(a.file))
+    rename.onclick = (event) => {
+      event.stopPropagation()
+      openRename(activeIds.get(a.id))
+    }
+    card.append(blank, cap, star, rename)
     grid.insertBefore(card, pointer)
     showThumb(card, a)
   }
@@ -380,7 +398,7 @@ function details(a) {
   $('similar').disabled = !a.embedded || !renderable(a)
   text('name', a.name)
   $('name').title = a.name
-  $('description').replaceChildren(icon(types[a.type]), a.type)
+  $('description').replaceChildren(icon(types[a.type]), kindLabel(a))
   text(
     'properties',
     a.ext.toUpperCase() + '  ·  ' + bytes(a.size) + '  ·  ' + new Date(a.time).toLocaleDateString(),
@@ -435,8 +453,10 @@ async function select(a) {
   }
   $('a' + a.id)?.classList.add('selected')
   details(a)
-  $('send').disabled = a.type === 'Substance'
+  $('send').disabled = a.type === 'Substance' || !!previewOnly(a)
   for (const id of ['live', 'launch', 'expand', 'render', 'previewMode']) $(id).disabled = !renderable(a)
+  if (previewOnly(a)) $('launch').disabled = true
+  $('wire').disabled = !!a.gaussian || ['splat', 'vdb'].includes(a.ext)
   flat = false
   wire = false
   $('tiling').hidden = a.type !== 'Material'
@@ -641,7 +661,7 @@ async function refresh(action = 'refresh', arg) {
     const glyph =
       e === 'blend'
         ? 'file-box'
-        : /^(cast|glb|gltf|fbx|obj|stl|ply|usd[acz]?)$/.test(e)
+        : isModel(e)
           ? 'box'
           : /^(hdr|exr)$/.test(e)
             ? 'globe'
@@ -653,10 +673,24 @@ async function refresh(action = 'refresh', arg) {
   }
   ext.value = old
   if (ext.selectedIndex < 0) ext.selectedIndex = 0
-  const retained = selected && items.find((a) => a.id === selected.id)
+  if (result.renamedId && ranking?.has(arg.id)) {
+    ranking.set(result.renamedId, ranking.get(arg.id))
+    ranking.delete(arg.id)
+  }
+  const retained = activeIds.get(result.renamedId || selected?.id)
   selected = retained
   redraw(action !== 'refresh')
-  if (retained && retained === selected) {
+  if (result.renamedId && retained) {
+    if (!visible.includes(retained)) {
+      $('query').value = $('folderQuery').value = ''
+      if (!matches(retained, filter)) filter = 'All assets'
+      redraw()
+    }
+    const { cols, stride } = layout()
+    $('scroll').scrollTop = Math.floor(visible.indexOf(retained) / cols) * stride
+    drawWindow(true)
+    select(retained)
+  } else if (retained && retained === selected) {
     details(selected)
     if ($('canvas').hidden) still()
   }
@@ -971,6 +1005,106 @@ function onChanged() {
   }, 450)
 }
 opd.onChange(onChanged)
+const renameDialog = $('renameDialog')
+function openRename(source) {
+  if (!source || renameDialog.open) return
+  const name = basename(source.file)
+  const stem = $('renameStem')
+  const ext = name.slice(name.lastIndexOf('.'))
+  const original = name.slice(0, -ext.length)
+  const save = $('renameSave')
+  const reset = $('renameReset')
+  stem.value = original
+  text('renameCurrent', name)
+  text('renamePath', source.dir)
+  text('renameExt', ext)
+  const thumb = $('renameThumb')
+  thumb.replaceChildren(icon(types[source.type] || 'file-image'))
+  if (source.cached) {
+    const img = el('img')
+    img.alt = ''
+    img.src = 'thumb://' + source.key + '/preview?' + (source.version || 0)
+    img.onerror = () => img.replaceWith(icon('file-image'))
+    thumb.replaceChildren(img)
+  }
+  const refs = []
+  const siblings = new Set()
+  const prefix = source.file.slice(0, -name.length)
+  function addRef(role, path) {
+    const row = el('div', '', 'row')
+    const file = el('p', '')
+    file.append(el('b', basename(path)))
+    const dir = path.slice(0, -basename(path).length)
+    if (dir !== prefix) file.append(el('span', dir))
+    file.title = path
+    row.append(el('span', role, 'renameRole'), file)
+    refs.push(row)
+  }
+  for (const [role, path] of Object.entries(source.maps))
+    if (path !== source.file) addRef(role, path)
+  for (const item of items) {
+    for (const [role, path] of Object.entries(item.maps)) {
+      if (path === source.file) {
+        if (item.id !== source.id) addRef('Used as ' + role + ' by', item.file)
+      } else if (path.startsWith(prefix) && !/[\\/]/.test(path.slice(prefix.length))) {
+        siblings.add(path.slice(prefix.length).toLowerCase())
+      }
+    }
+  }
+  $('renameRefs').replaceChildren(...refs)
+  $('renameRelated').hidden = !refs.length
+  $('renameRelated').open = !!refs.length
+  text('renameCount', refs.length)
+  text('renameWarning', refs.length
+    ? 'Only this file will change. Related files may separate in the library. External project links may need updating.'
+    : 'The file stays in this folder. External project links may need updating.')
+
+  function preview(message = '') {
+    const filename = stem.value + ext
+    const changed = stem.value !== original
+    const error = message || filenameError(stem.value, ext) ||
+      (siblings.has(filename.toLowerCase()) ? 'A file with that name already exists in this folder.' : '')
+    text('renameError', error)
+    stem.setAttribute('aria-invalid', String(!!error))
+    $('renamePreview').hidden = !!error || !changed
+    text('renameResult', filename)
+    reset.disabled = !changed
+    save.disabled = !changed || !!error
+  }
+  stem.oninput = () => preview()
+  reset.onclick = () => {
+    stem.value = original
+    preview()
+    stem.select()
+  }
+  preview()
+  $('renameForm').onsubmit = async (event) => {
+    event.preventDefault()
+    if (stem.disabled || save.disabled) return
+    stem.disabled = save.disabled = reset.disabled = $('renameCancel').disabled = true
+    text('renameSave', 'Renaming…')
+    try {
+      await refresh('rename', { id: source.id, key: source.key, stem: stem.value })
+      renameDialog.close()
+      toast('Renamed to ' + stem.value + ext)
+    } catch (error) {
+      preview(error.message.split('Error: ').pop())
+      save.disabled = false
+      progress()
+    } finally {
+      text('renameSave', 'Rename')
+      stem.disabled = $('renameCancel').disabled = false
+      if (renameDialog.open) stem.focus()
+    }
+  }
+  renameDialog.showModal()
+  stem.select()
+}
+$('rename').onclick = () => openRename(selected)
+$('renameCancel').onclick = () => renameDialog.close()
+renameDialog.oncancel = (event) => {
+  if ($('renameStem').disabled) event.preventDefault()
+}
 function organize(copy) {
   const source = selected
   $('destination').length = 0
@@ -1204,11 +1338,11 @@ setupCreator({
   onChanged,
 })
 window.onkeydown = (e) => {
+  if (document.querySelector('dialog[open]')) return
   if (e.key === 'Escape' && document.body.classList.contains('expanded')) {
     document.body.classList.remove('expanded')
     still()
   }
-  if (document.querySelector('dialog[open]')) return
   if (!$('creator').hidden) return
   if (e.ctrlKey && ['k', 'f'].includes(e.key)) {
     e.preventDefault()
@@ -1217,6 +1351,10 @@ window.onkeydown = (e) => {
     input.select()
   }
   if (!$('catalog').hidden) return
+  if (e.key === 'F2' && selected && !e.target.closest('input, textarea, select')) {
+    e.preventDefault()
+    openRename(selected)
+  }
   if ((e.target === document.body || e.target.closest('#grid')) && e.code === 'Space') {
     e.preventDefault()
     if (selected?.type === 'Animation') $('clipPlay').click()

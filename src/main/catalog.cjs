@@ -30,7 +30,7 @@ const rolePattern = new RegExp(
   '(^|[._ -])(' + Object.values(roles).join('|') + ')(?=$|[._ -])',
   'ig',
 )
-const modelExt = /^(blend|cast|fbx|obj|ply|stl|glb|gltf|usd[acz]?)$/
+const { isModel, isGaussianHeader } = require('../shared/formats.cjs')
 const hdriExt = /^(hdr|exr)$/
 const imageExt = /^(png|jpe?g|webp|tiff?|bmp|avif|dds)$/
 const ormAlias = /(?:ambient[._ -]?occlusion|ao|occlusion)[._ -]roughness[._ -]metal(?:lic|ness)?/gi
@@ -42,7 +42,7 @@ function identify(file) {
   let name = path.parse(file).name,
     role = 'source',
     type
-  if (modelExt.test(ext)) type = 'Model'
+  if (isModel(ext)) type = 'Model'
   else if (ext === 'sbsar') type = 'Substance'
   else if (hdriExt.test(ext)) type = 'HDRI'
   else if (imageExt.test(ext)) type = 'Image'
@@ -227,12 +227,27 @@ async function scan(roots) {
                 const stats = await Promise.all(Object.values(a.maps).map((f) => fs.stat(f)))
                 a.time = Math.max(...stats.map((s) => s.mtimeMs))
                 a.size = stats.reduce((n, s) => n + s.size, 0)
+                a.fileSizes = Object.fromEntries(Object.keys(a.maps).map((role, i) => [role, stats[i].size]))
                 a.key = hash(
                   (a.ext === 'glb' ? 'linked-textures-v2' : '') +
                     a.id +
                     JSON.stringify(a.maps) +
                     stats.map((s) => s.mtimeMs + '-' + s.size),
                 )
+                if (a.ext === 'ply') {
+                  const handle = await fs.open(a.file, 'r')
+                  try {
+                    const bytes = Buffer.alloc(16384)
+                    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0)
+                    const header = bytes.toString('latin1', 0, bytesRead).split('end_header')[0]
+                    if (isGaussianHeader(header)) {
+                      a.gaussian = true
+                      a.key = hash('gaussian-v1' + a.key)
+                    }
+                  } finally {
+                    await handle.close()
+                  }
+                }
                 if (a.ext === 'cast') {
                   const rawKey = a.key
                   try {
@@ -269,10 +284,14 @@ async function scan(roots) {
     byDirectory.set(key, byDirectory.has(key) ? null : a)
   }
   for (const model of items) {
-    if (model.type !== 'Model') continue
+    if (model.type !== 'Model' || model.gaussian || ['vdb', 'splat', '3mf'].includes(model.ext)) continue
     const mat = byDirectory.get(path.join(model.dir, model.name.toLowerCase()))
     if (!mat) continue
-    for (const [role, file] of Object.entries(mat.maps)) if (role !== 'preview') model.maps[role] = file
+    for (const [role, file] of Object.entries(mat.maps)) {
+      if (role === 'preview') continue
+      model.maps[role] = file
+      model.fileSizes[role] = mat.fileSizes[role]
+    }
     model.key = hash(model.key + mat.key)
     model.size += mat.size
     model.time = Math.max(model.time, mat.time)

@@ -81,6 +81,9 @@ def load_asset(asset, tree=None, location=None, *, pose=None, handle=None, group
         previous = set(bpy.data.objects)
         if ext == "cast":
             import_cast_model(path)
+        elif ext == "vdb":
+            if 'FINISHED' not in bpy.ops.object.volume_import(filepath=path):
+                raise RuntimeError("OpenVDB import failed")
         elif ext == "blend":
             with bpy.data.libraries.load(path, link=False) as (src, dst):
                 dst.objects = src.objects
@@ -246,7 +249,7 @@ def model_base(context, objects):
     while stack:
         obj, transform, path = stack.pop()
         evaluated = obj.evaluated_get(deps)
-        if evaluated.type in {'MESH','CURVE','SURFACE','FONT','META','CURVES','POINTCLOUD'}:
+        if evaluated.type in {'MESH','CURVE','SURFACE','FONT','META','CURVES','POINTCLOUD','VOLUME'}:
             bounds = evaluated.bound_box
             if bounds and any(tuple(c) != (-1., -1., -1.) for c in bounds):
                 for corner in bounds:

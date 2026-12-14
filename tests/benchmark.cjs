@@ -8,6 +8,42 @@ module.exports = (win, app) => {
   })
   w.on('did-finish-load', async () => {
     try {
+      if (process.env.OPD_FORMAT_TEST) {
+        w.setBackgroundThrottling(false)
+        const frames = await w.executeJavaScript(`(async()=>{
+          const get=id=>document.getElementById(id)
+          const wait=async fn=>{
+            for(let i=0;i<900;i++){if(fn())return;await new Promise(r=>setTimeout(r,100))}
+            throw Error(get('status').textContent+' '+get('error').textContent)
+          }
+          await wait(()=>get('status').textContent.includes('indexed'))
+          const cards=[...document.querySelectorAll('#grid .card')]
+          if(!cards.length||cards.some(c=>!c.querySelector('img')))throw Error('Missing thumbnails '+get('status').textContent)
+          const frames=[]
+          for(const card of cards){
+            card.click()
+            get('live').click()
+            await wait(()=>!get('canvas').hidden&&get('error').textContent!=='Loading…')
+            if(get('error').textContent)throw Error(get('error').textContent)
+            const c=document.createElement('canvas')
+            c.width=c.height=320
+            const ctx=c.getContext('2d')
+            ctx.drawImage(get('canvas'),0,0,320,320)
+            const pixels=ctx.getImageData(0,0,320,320).data
+            let changed=0
+            for(let i=0;i<pixels.length;i+=4)if(Math.abs(pixels[i]-pixels[0])>8)changed++
+            if(changed<100)throw Error('Empty preview for '+get('name').textContent)
+            frames.push([get('name').textContent,get('description').textContent,c.toDataURL()])
+          }
+          return frames
+        })()`)
+        for (const [i, [name, kind, url]] of frames.entries()) {
+          console.log(i, name, kind)
+          fs.writeFileSync(path.join(app.getPath('temp'), 'pv-format-' + i + '.png'), Buffer.from(url.split(',')[1], 'base64'))
+        }
+        app.exit(0)
+        return
+      }
       if (process.env.OPD_DDS_TEST) {
         const info = await w.executeJavaScript(`(async()=>{
           const get=id=>document.getElementById(id),wait=async f=>{for(let i=0;i<450;i++){if(f())return;await new Promise(r=>setTimeout(r,100))}throw Error([get('status').textContent,get('error').textContent,get('photoStatus').textContent].join(' / '))}

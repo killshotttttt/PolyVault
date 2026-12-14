@@ -9,4 +9,5 @@ contextBridge.exposeInMainWorld('opd', {
   onTransfer: (callback) => ipcRenderer.on('transfer', (_, data) => callback(data)),
   onGenerationRetry: (callback) => ipcRenderer.on('generation-retry', (_, data) => callback(data)),
   onChange: (callback) => ipcRenderer.on('changed', () => callback()),
+  onDuplicateProgress: (fn) => ipcRenderer.on('duplicate-progress', (_, data) => fn(data)),
 })

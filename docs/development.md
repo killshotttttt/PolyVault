@@ -37,6 +37,12 @@ Run these commands from the repository root.
 
 Close the packaged app before rebuilding it. Set `MAKENSIS` to the compiler path if needed. To test online previews and download a small material during a smoke test, set `OPD_ONLINE_TEST` and `OPD_STORE_TEST` to `1`.
 
+## Format preview checks
+
+For a focused Electron test, set `OPD_BENCH` to the absolute path of a small sample folder and `OPD_FORMAT_TEST` to `1`, then run `npm run smoke`. The test checks visible card thumbnails and nonblank interactive renders, and writes frames to the temporary directory. Use a folder small enough to fit in the grid. Clear both environment variables to run the default smoke test.
+
+Useful samples include the [OpenVDB reader examples](https://github.com/mjurczyk/openvdb/tree/main/src/docs/examples/public/assets), [Three.js 3MF examples](https://github.com/mrdoob/three.js/tree/dev/examples/models/3mf) and [SPLAT data](https://huggingface.co/cakewalk/splat-data). Include both mesh and Gaussian PLY files to verify routing.
+
 ## Search data
 
 Run `scripts/catalog_poliigon.py` with requests and Beautiful Soup to rebuild public listing metadata.

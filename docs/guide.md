@@ -19,6 +19,26 @@ On first launch, the app creates nine procedural samples under your user profile
 4. Preview images are preferred when available. Use **Render thumbnail** to replace one or **Settings → Render all visible results** to rebuild the current search. Large model conversions can take time.
 5. Choose **New subfolder** to create a directory. **Copy asset to folder** copies the source files listed in the inspector to any indexed directory. Include external model dependencies separately.
 
+## Rename a source file
+
+Hover over a local card and click the pencil, select an asset and press **F2**, or choose **More actions → Rename source file**. Review the path, related maps and other indexed assets using the file. Enter the new name without its extension and choose **Rename**. The file stays in its folder. Tags and favorites follow the new name.
+
+Only the primary file is renamed. Changing a material map's name can split its set. PolyVault blocks name collisions and checks for asset merges in the same folder. It cannot inspect or rewrite references inside external projects. Regular renames require a filesystem that supports hard links, such as NTFS.
+
+## Find duplicates
+
+Open **Settings → General → Library maintenance → Find duplicates**. Select a scope and click **Start scan**. For a quick check, select a local card and choose **More actions → Find copies of this asset**.
+
+- **Within current folder** compares files only inside the folder selected in Local and its subfolders.
+- **Selected asset vs library** looks for copies anywhere in the index. **Choose assets vs library** lets you filter by path and check several assets together.
+- **Entire library** compares all nonempty indexed files. This can take time on the first run. **Run in background** leaves the scan running while you browse. Return through Settings to see progress, cancel or review the results. **New scan** uses your latest folder or selection.
+
+PolyVault matches individual files, including maps and previews, by size and SHA-256. A matching texture does not imply that two models are identical. The thumbnail represents the parent asset. Unchanged files reuse local fingerprints on repeat scans. The scan still checks file metadata. Results appear during comparison and are sorted by estimated savings on completion.
+
+Filter groups by filename or folder and sort by potential savings, copy count or filename. Click the folder icon beside a file to reveal it in Explorer. Check a copy to mark it **Recycle**. When only one copy remains, it is marked **Keep**. The footer totals all selected files, including those hidden by a filter. Choose **Selected** to review those groups or **Clear** to deselect everything.
+
+Select only copies you can safely remove. PolyVault protects hard links, requires a remaining copy and rechecks the contents before sending selected files to the Recycle Bin. Changed or unavailable files are skipped. Removing a file can break existing project references or propagate through synced folders. No project paths are rewritten. Space is reclaimed when the Recycle Bin is emptied.
+
 ## Browsing
 
 **Local** opens the library. Use the plus sign next to Folders to connect a folder. Expand the arrows to browse nested folders. The type buttons, extension menu and folder search can be combined. The top search field searches across roots. **Online** browses the public collections and loads remote thumbnails. **Create** opens the PBR workspace. Switch to Local or Online to browse while generation continues. Return to Create to check progress or stop it. Your draft stays in this window until you reload or quit.
@@ -91,6 +111,16 @@ Choose **Image** and select **DDS** under **All formats**. DDS maps stay separat
 Choose **Model** and select **CAST** under Extension. PolyVault reads CAST v1 triangle meshes, normals, UVs and linked base-color images directly for thumbnails and 3D previews. Keep the original folder structure, including _images. Copying the model file alone does not copy those dependencies. Supported DDS maps can also be decoded locally when GPU compression is unavailable. Missing or unsupported textures fall back to a plain material. Skeleton-only models have no mesh preview.
 
 For Blender, install **Cast Support** (io_scene_cast) for that Blender version and use the latest PolyVault bridge. The Cast add-on handles the original model, including supported armatures and skinning. Use trusted models only.
+
+## Volumes, Gaussian splats and 3MF
+
+Add the containing folder or rescan it. Choose **Model** and select **VDB**, **SPLAT**, **PLY** or **3MF** in the extension menu. Search for **Gaussian splat** to find both splat formats together. Click **3D** to orbit and zoom, or use the camera button to save a custom thumbnail.
+
+- **OpenVDB** previews one active scalar grid per file, preferring density. Fog volumes use grayscale shading and level sets use surface shading. Each file is viewed separately. Preview resolution is capped at 96 voxels along the longest axis for thumbnails and 160 for interactive viewing. The source file limit is 256 MiB. Vector and particle grids, simulation playback and full material shading are outside this preview. Update the Blender bridge before importing a volume. Blender reads the original VDB.
+- **Gaussian splats** support 32-byte SPLAT records and standard binary little-endian 3DGS PLY vertices with float positions, log scales, rotations, opacity and DC color. The viewer samples up to 100,000 splats for thumbnails or 500,000 in 3D. It uses base color without view-dependent harmonics. Compressed PLY, SPZ and KSPLAT are unsupported. Ordinary mesh PLY files still use the mesh loader.
+- **3MF** previews meshes, build components, supported colors and embedded textures. Slicer settings, supports and printer-specific extensions may be missing. The unpacked archive limit is 256 MiB.
+
+Gaussian and 3MF previews accept source files up to 512 MiB. Dragging these cards passes the original file to other applications. Their Blender bridge actions are disabled.
 
 ## Recognition and limits
 

@@ -10,6 +10,18 @@ module.exports = (win, app) => {
     done({})
   })
   w.on('console-message', (event) => console.log(event.message))
+  if (process.env.OPD_DUPLICATE_CAPTURE || process.env.OPD_RENAME_CAPTURE) {
+    w.on('console-message', async (event) => {
+      const path = event.message === 'Duplicate review capture' ? process.env.OPD_DUPLICATE_CAPTURE :
+        event.message === 'Rename review capture' ? process.env.OPD_RENAME_CAPTURE : null
+      if (!path) return
+      w.invalidate()
+      await w.capturePage()
+      await new Promise((ok) => setTimeout(ok, 350))
+      const shot = await w.capturePage()
+      require('node:fs').writeFileSync(path, shot.toPNG())
+    })
+  }
   w.on('did-finish-load', async () => {
     try {
       if (process.env.OPD_PBR_TEST) {
@@ -491,6 +503,103 @@ module.exports = (win, app) => {
     get('organizeSave').click()
     await until(()=>get('heading').textContent==='Collection'&&get('status').textContent==='10 assets indexed','copy')
     if(get('files').children.length!==2)throw Error('incomplete set')
+    get('rename').click()
+    if(!get('renameRefs').textContent.includes('.png'))throw Error('missing linked map in rename dialog')
+    const editName=value=>{
+      get('renameStem').value=value
+      get('renameStem').dispatchEvent(new Event('input'))
+    }
+    if(!get('renameSave').disabled||!get('renameThumb').querySelector('img'))throw Error('rename initial state')
+    editName('CON')
+    if(!get('renameSave').disabled||!get('renameError').textContent.includes('Windows'))throw Error('reserved filename')
+    editName('Long-file-name-'.repeat(15))
+    get('renameDialog').style.width='380px'
+    if(get('renameDialog').scrollWidth>get('renameDialog').clientWidth+1)throw Error('rename overflow')
+    get('renameDialog').style.removeProperty('width')
+    editName('Jade ceramic_Color')
+    if(get('renamePreview').hidden||get('renameResult').textContent!=='Jade ceramic_Color.png'||get('renameSave').disabled)
+      throw Error('rename preview')
+    if(${!!process.env.OPD_RENAME_CAPTURE}){
+      document.getAnimations().forEach(a=>a.finish())
+      await wait(350)
+      console.log('Rename review capture')
+      await wait(1200)
+    }
+    get('renameReset').click()
+    if(!get('renameSave').disabled||!get('renamePreview').hidden||
+       get('renameStem').value+get('renameExt').textContent!==get('renameCurrent').textContent)throw Error('reset rename')
+    if(!get('renameDialog').dispatchEvent(new Event('cancel',{cancelable:true})))throw Error('rename blocked Escape')
+    get('renameCancel').click()
+    get('settings').click()
+    get('duplicates').click()
+    if(get('duplicateScope').value!=='folder')throw Error('expected current folder scope')
+    get('duplicateRetry').click()
+    await until(()=>!get('duplicateRetry').hidden,'folder scan')
+    if(!get('duplicateStatus').textContent.includes('No duplicate'))throw Error('folder scan escaped folder')
+    get('duplicateScope').value='asset'
+    get('duplicateScope').dispatchEvent(new Event('change'))
+    get('duplicateRetry').click()
+    get('duplicateClose').click()
+    if(get('duplicateDialog').open)throw Error('background scan blocked library')
+    await until(()=>!get('duplicateRetry').hidden,'background scan')
+    get('settings').click()
+    get('duplicates').click()
+    get('duplicateRetry').click()
+    await until(()=>get('duplicateDialog').open&&!get('duplicateRetry').hidden,'duplicate scan')
+    if(!get('duplicateStatus').textContent.includes('cached'))throw Error('missing cached fingerprints')
+    if(document.querySelectorAll('#duplicateResults section').length<2||
+       !get('duplicateResults').textContent.includes('Collection')||
+       !get('duplicateStatus').textContent.includes('potential savings'))throw Error('duplicate results')
+    // Stress the actual result layout with a large group and long Windows paths.
+    const list=get('duplicateResults')
+    const group=list.querySelector('section')
+    const boxes=group.querySelectorAll('input')
+    boxes[0].click()
+    if(!boxes[1].disabled||get('duplicateRecycle').disabled||!group.querySelector('img'))throw Error('copy protection or thumbnail missing')
+    if(!get('duplicateSummary').textContent.includes('1 selected')||!group.textContent.includes('Keep'))throw Error('missing cleanup summary')
+    if(${!!process.env.OPD_DUPLICATE_CAPTURE}) {
+      document.getAnimations().forEach(a=>a.finish())
+      await wait(350)
+      console.log('Duplicate review capture')
+      await wait(1200)
+    }
+    get('duplicateSelected').click()
+    if(list.querySelectorAll('section').length!==1||!list.querySelector('input:checked'))throw Error('review selected groups')
+    get('duplicateSelected').click()
+    get('duplicateSearch').value='no-such-path-999'
+    get('duplicateSearch').dispatchEvent(new Event('input'))
+    if(list.querySelector('section')||get('duplicateRecycle').disabled)throw Error('filter lost selection')
+    get('duplicateSearch').value=''
+    get('duplicateSearch').dispatchEvent(new Event('input'))
+    get('duplicateClear').click()
+    if(list.querySelector('input:checked')||!get('duplicateRecycle').disabled)throw Error('clear duplicate selection')
+    const activeGroup=list.querySelector('section')
+    const activeBoxes=activeGroup.querySelectorAll('input')
+    activeBoxes[0].click()
+    activeBoxes[0].click()
+    if(activeBoxes[1].disabled||!get('duplicateRecycle').disabled)throw Error('copy deselection')
+    const sample=activeGroup.querySelector('.row')
+    for(let i=0;i<12;i++){
+      const row=sample.cloneNode(true)
+      row.querySelector('p').textContent=['D:', 'Models', 'Collection '+i, 'texture_'.repeat(22)+'color.png'].join(String.fromCharCode(92))
+      activeGroup.append(row)
+    }
+    for(const width of ['760px','460px']){
+      get('duplicateDialog').style.width=width
+      if(get('duplicateDialog').scrollWidth>get('duplicateDialog').clientWidth+1)throw Error('duplicate dialog overflow')
+      if(list.scrollWidth>list.clientWidth)throw Error('duplicate results overflow horizontally')
+      let bottom=activeGroup.querySelector('h4').getBoundingClientRect().bottom
+      for(const row of activeGroup.querySelectorAll('.row')){
+        const rect=row.getBoundingClientRect()
+        if(rect.top<bottom-1||row.querySelector('p').clientWidth<list.clientWidth/2||
+           row.querySelector('button').getBoundingClientRect().right>rect.right+1)
+          throw Error('duplicate file paths must stack with visible reveal buttons')
+        bottom=rect.bottom
+      }
+    }
+    get('duplicateDialog').style.removeProperty('width')
+    get('duplicateClose').click()
+    await until(()=>!get('duplicateDialog').open,'close duplicate results')
     await wait(2200)
     await opd.call('folder',[get('destination').value,'Watched changes'])
     await until(()=>get('folders').textContent.includes('Watched changes'),'watch folder')
@@ -509,7 +618,26 @@ module.exports = (win, app) => {
     if(!get('catalog').hidden||get('pbrPrompt').value!=='Keep this draft')throw Error('Lost Create draft')
     get('local').click()
     if(!get('creator').hidden||!get('grid').offsetWidth)throw Error('Local workspace missing')
-    return {...result,similarity:true,lighting:true,tiling:true,wireframe:true,capture:true,copy:true,watch:true,sync:true,creator:true,photo:true,semantic:true,online:moss.total}
+    search('Fluted vase')
+    await until(()=>get('name').textContent==='Fluted vase','select rename fixture')
+    get('fav').click()
+    await until(()=>get('fav').classList.contains('active'),'favorite rename fixture')
+    get('tag').value='rename-test'
+    get('tag').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))
+    await until(()=>get('tags').textContent.includes('rename-test'),'tag rename fixture')
+    document.querySelector('#grid .renameCard').click()
+    if(get('renameStem').value!=='Fluted vase'||get('renameExt').textContent!=='.glb')throw Error('rename dialog')
+    editName('Table lamp')
+    if(!get('renameSave').disabled||!get('renameError').textContent.includes('already exists'))throw Error('collision warning')
+    editName('Blue porcelain')
+    get('renameSave').click()
+    await until(()=>!get('renameDialog').open&&get('name').textContent==='Blue porcelain','rename')
+    if(!get('fav').classList.contains('active')||!get('tags').textContent.includes('rename-test')||
+      !get('files').textContent.includes('Blue porcelain.glb'))throw Error('rename lost metadata')
+    document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'F2',bubbles:true}))
+    if(!get('renameDialog').open||get('renameStem').value!=='Blue porcelain')throw Error('F2 rename')
+    get('renameCancel').click()
+    return {...result,rename:true,similarity:true,lighting:true,tiling:true,wireframe:true,capture:true,copy:true,watch:true,sync:true,creator:true,photo:true,semantic:true,online:moss.total}
    })()`)
       if (requests.length) throw Error('Unexpected network request during local search')
       const fixture = (name) =>
@@ -547,6 +675,44 @@ module.exports = (win, app) => {
       )
       if (evidence.textHit !== '98f4' || evidence.photoHit !== '98f4' || requests.length)
         throw Error('Private retrieval test failed')
+      // Exercise the selection and confirmation flow without invoking the OS Recycle Bin.
+      const { dialog, shell } = require('electron')
+      const confirm = dialog.showMessageBox, trash = shell.trashItem
+      const recycled = []
+      let prompts = 0
+      try {
+        dialog.showMessageBox = async () => ({ response: prompts++ === 0 ? 0 : 1 })
+        shell.trashItem = async (file) => recycled.push(file)
+        if (shell.trashItem === trash || dialog.showMessageBox === confirm) throw Error('Missing cleanup mocks')
+        await w.executeJavaScript(`(async()=>{
+          const get=id=>document.getElementById(id)
+          const wait=async fn=>{
+            for(let i=0;i<150;i++){if(fn())return;await new Promise(ok=>setTimeout(ok,100))}
+            throw Error('Cleanup timeout '+get('duplicateStatus').textContent)
+          }
+          get('settings').click()
+          get('duplicates').click()
+          get('duplicateScope').value='pick'
+          get('duplicateScope').dispatchEvent(new Event('change'))
+          get('duplicateFilter').value='Glazed'
+          get('duplicateFilter').dispatchEvent(new Event('input'))
+          const choices=document.querySelectorAll('#duplicateChoices input')
+          choices[0].click()
+          choices[1].click()
+          get('duplicateRetry').click()
+          await wait(()=>!get('duplicateRetry').hidden)
+          document.querySelector('#duplicateResults input').click()
+          get('duplicateRecycle').click()
+          await wait(()=>!get('duplicateRecycle').disabled)
+          get('duplicateRecycle').click()
+          await wait(()=>get('duplicateStatus').textContent.includes('1 moved')&&!get('duplicateClose').disabled)
+          get('duplicateClose').click()
+        })()`)
+        if (prompts !== 2 || recycled.length !== 1) throw Error('Unexpected cleanup action')
+      } finally {
+        dialog.showMessageBox = confirm
+        shell.trashItem = trash
+      }
       if (process.env.OPD_ONLINE_TEST) {
         const loaded = await w.executeJavaScript(`(async()=>{
           document.getElementById('online').click()

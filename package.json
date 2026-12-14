@@ -1,7 +1,7 @@
 {
   "name": "polyvault",
   "productName": "PolyVault",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "main": "src/main/main.cjs",
   "private": true,
   "scripts": {
@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "google-auth-library": "^11.4.0",
-    "onnxruntime-node": "^1.22.0"
+    "onnxruntime-node": "^1.22.0",
+    "openvdb": "^0.32.0"
   }
 }

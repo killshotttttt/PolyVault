@@ -7,6 +7,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
 import { STLLoader } from 'three/addons/loaders/STLLoader.js'
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js'
+import { ThreeMFLoader } from 'three/addons/loaders/3MFLoader.js'
+import { unzipSync } from 'three/addons/libs/fflate.module.js'
+import { directModel } from '../shared/formats.cjs'
+import { volumeMesh } from './volume'
+import { splatMesh } from './splats'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
 import { TGALoader } from 'three/addons/loaders/TGALoader.js'
@@ -231,9 +236,31 @@ async function castModel(a, bytes, renderer) {
   return group
 }
 
-async function model(a, renderer) {
-  const native = ['glb', 'cast', 'obj', 'stl', 'ply'].includes(a.ext)
-  const bytes = await readAsset(a, native ? 'source' : 'convert')
+async function model(a, renderer, preview) {
+  if (a.ext === 'vdb') return volumeMesh(a, preview)
+  if ((a.gaussian || ['splat', '3mf'].includes(a.ext)) && a.size > 512 * 1024 ** 2)
+    throw Error('This preview is limited to 512 MiB source files')
+  const bytes = await readAsset(a, directModel(a.ext) ? 'source' : 'convert')
+  if (a.ext === '3mf') {
+    let total = 0
+    unzipSync(bytes, { filter(entry) {
+      total += entry.originalSize
+      if (total > 256 * 1024 ** 2) throw Error('3MF exceeds the 256 MiB unpacked preview limit')
+      return false
+    } })
+    const manager = new T.LoadingManager()
+    const loaded = new Promise((resolve) => { manager.onLoad = resolve })
+    manager.itemStart('model')
+    const mesh = new ThreeMFLoader(manager).parse(bytes.buffer)
+    manager.itemEnd('model')
+    await loaded
+    mesh.rotation.x = -Math.PI / 2
+    return mesh
+  }
+  if (a.ext === 'splat' || a.ext === 'ply') {
+    const mesh = splatMesh(bytes, a.ext, preview)
+    if (mesh) return mesh
+  }
   if (a.ext === 'cast') return castModel(a, bytes, renderer)
   if (a.ext === 'obj') return new OBJLoader().parse(new TextDecoder().decode(bytes))
   if (['stl', 'ply'].includes(a.ext)) {
@@ -317,7 +344,10 @@ export function studio(canvas, { preview = false } = {}) {
   controls.minDistance = 1.2
   controls.maxDistance = 12
   let suppressDraw = false
-  const draw = () => r.render(scene, camera)
+  const draw = () => {
+    current?.children[0]?.userData.sortSplats?.(camera)
+    r.render(scene, camera)
+  }
   const scene = new T.Scene()
   scene.environment = env.texture
   scene.environmentIntensity = 0.82
@@ -382,7 +412,7 @@ export function studio(canvas, { preview = false } = {}) {
     const maxSize = preview ? 512 : 0
     let obj
     if (a.type === 'Model') {
-      obj = await model(a, r)
+      obj = await model(a, r, preview)
       if (a.maps.color) {
         const meshes = []
         obj.traverse((o) => {
@@ -424,11 +454,12 @@ export function studio(canvas, { preview = false } = {}) {
     }
     const box = new T.Box3().setFromObject(obj)
     const size = box.getSize(new T.Vector3())
-    if (!size.length()) {
+    if (!size.length() || !Number.isFinite(size.length())) {
       dispose(obj)
       throw Error('No visible geometry')
     }
-    const scale = a.type === 'Model' ? 2.85 / size.length() : 2 / Math.max(size.x, size.y, size.z)
+    const diameter = a.ext === '3mf' ? 2.2 : obj.userData.sortSplats ? 2.55 : 2.85
+    const scale = a.type === 'Model' ? diameter / size.length() : 2 / Math.max(size.x, size.y, size.z)
     obj.position.sub(box.getCenter(new T.Vector3()))
     current = new T.Group()
     current.add(obj)
