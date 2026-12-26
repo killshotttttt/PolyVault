@@ -837,3 +837,45 @@ test('extractCastBones skips large mesh payloads and extracts skeleton hierarchy
     ],
   )
 })
+
+test('design originals remain independently searchable next to exports and material names', () => {
+  const formats = ['AI', 'PDF', 'psd', 'psb', 'CDR', 'kra', 'ora', 'heic', 'heif', 'gif', 'ico']
+  const files = formats.map((ext) => 'Spring Color.' + ext)
+  const items = group(['Spring Color.jpg', ...files], '.')
+  assert.equal(items.length, files.length + 1)
+  for (const file of files) {
+    const item = items.find((a) => a.file === file)
+    assert.equal(item.type, 'Image')
+    assert.equal(item.name, 'Spring Color')
+    assert.deepEqual(item.maps, { source: file })
+    assert.ok(previewOnly(item))
+  }
+})
+
+test('preview a Photoshop composite without an embedded thumbnail and bound PDF reads', async (t) => {
+  const { preview, pdfRange } = require('../src/main/artwork.cjs')
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'pv-art-'))
+  t.after(() => fs.rm(root, { recursive: true, force: true }))
+  const header = Buffer.alloc(40)
+  header.write('8BPS')
+  header.writeUInt16BE(1, 4)
+  header.writeUInt16BE(3, 12)
+  header.writeUInt32BE(1, 14)
+  header.writeUInt32BE(2, 18)
+  header.writeUInt16BE(8, 22)
+  header.writeUInt16BE(3, 24)
+  header.writeUInt16BE(1, 38)
+  const rows = Buffer.from([0, 2, 0, 2, 0, 2, 255, 255, 255, 0, 255, 0])
+  await fs.writeFile(path.join(root, 'one.psd'), Buffer.concat([header, rows]))
+  await fs.writeFile(path.join(root, 'two.ai'), '%PDF-1.7')
+  const { items } = await scan([root])
+  const psd = items.find((a) => a.ext === 'psd')
+  const ai = items.find((a) => a.ext === 'ai')
+  const rgb = await require('sharp')(await preview(psd, true)).raw().toBuffer()
+  assert.equal(rgb.length, 6)
+  assert.ok(rgb[0] > 240 && rgb[1] < 10 && rgb[2] < 10)
+  assert.equal((await pdfRange(ai, 1, 4)).toString(), 'PDF')
+  await assert.rejects(pdfRange(ai, -1, 1))
+  await assert.rejects(pdfRange(ai, 0, 9))
+  await assert.rejects(pdfRange(psd, 0, 1))
+})

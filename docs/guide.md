@@ -129,3 +129,9 @@ Gaussian and 3MF previews accept source files up to 512 MiB. Dragging these card
 - Color and brightness tags supplement predictions from a fixed vocabulary.
 - Optional sync uses a trusted folder managed by your existing provider. Choose it in Settings on both computers. PolyVault watches `OpenPolyDex Assets` for shared files and exchanges tags, relative paths and favorites through `OpenPolyDex-tags.json`. Choose **Copy to synced assets** to publish the listed files for a selected asset. Edit that copy to share future changes. The original stays independent. Disconnecting leaves copies in place. Match root folder names and relative paths across machines for local assets. The newest metadata timestamp wins. Avoid concurrent edits. Cached previews and folder settings stay local.
 - This implementation has no hosted cloud storage or text-to-3D service. It targets Windows.
+
+### Artwork and print files
+
+Add a folder or refresh an existing one. Choose **Image**, filter by extension, or search by filename, folder, tag or application name (Illustrator, Photoshop, CorelDRAW or Krita). Visual search uses the generated thumbnails. Text inside documents and individual layers is not indexed.
+
+PDF and PDF-compatible Illustrator files show the first page or embedded preview. PSD and PSB use an embedded thumbnail or a flattened 8-bit grayscale, RGB or CMYK composite with raw or PackBits compression. CMYK colors are approximate. CDR, KRA and ORA use saved previews, which can be small. GIF, ICO, HEIC and HEIF are also cataloged. A file without a readable preview can still be found by name.

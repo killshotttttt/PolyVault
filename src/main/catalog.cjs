@@ -30,7 +30,7 @@ const rolePattern = new RegExp(
   '(^|[._ -])(' + Object.values(roles).join('|') + ')(?=$|[._ -])',
   'ig',
 )
-const { isModel, isGaussianHeader } = require('../shared/formats.cjs')
+const { isArtwork, isModel, isGaussianHeader } = require('../shared/formats.cjs')
 const hdriExt = /^(hdr|exr)$/
 const imageExt = /^(png|jpe?g|webp|tiff?|bmp|avif|dds)$/
 const ormAlias = /(?:ambient[._ -]?occlusion|ao|occlusion)[._ -]roughness[._ -]metal(?:lic|ness)?/gi
@@ -45,6 +45,7 @@ function identify(file) {
   if (isModel(ext)) type = 'Model'
   else if (ext === 'sbsar') type = 'Substance'
   else if (hdriExt.test(ext)) type = 'HDRI'
+  else if (isArtwork(ext)) return { file, ext, name, role, type: 'Image' }
   else if (imageExt.test(ext)) type = 'Image'
   else return
   if (type !== 'Model' && type !== 'Substance' && ext !== 'dds') {
@@ -89,9 +90,10 @@ function group(files, root) {
   for (const g of groups.values())
     if (!names.has(g.name.toLowerCase())) names.set(g.name.toLowerCase(), g)
   for (const item of extras) {
-    // DDS maps are individually browsable, even beside same-stem assets.
+    // Keep original artwork and its same-stem exports separately searchable.
+    const standalone = item.ext === 'dds' || isArtwork(item.ext)
     const g =
-      item.ext === 'dds'
+      standalone
         ? null
         : names.get(item.name.toLowerCase()) ||
           (item.role === 'preview' && groups.size === 1 ? groups.values().next().value : null)
@@ -100,7 +102,7 @@ function group(files, root) {
     else {
       const image = { ...item, type: 'Image', maps: { source: item.file } }
       groups.set(item.file, image)
-      if (item.ext !== 'dds') names.set(item.name.toLowerCase(), image)
+      if (!standalone) names.set(item.name.toLowerCase(), image)
     }
   }
   return [...groups.values()].map(({ maps, type, name, file }) => {

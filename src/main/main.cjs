@@ -600,6 +600,12 @@ const actions = {
     if (dir && fs.existsSync(dir)) return shell.openPath(dir)
     throw Error('Download folder unavailable')
   },
+  artwork([id, small]) {
+    return require('./artwork.cjs').preview(asset(id), small)
+  },
+  pdfRange([id, begin, end]) {
+    return require('./artwork.cjs').pdfRange(asset(id), begin, end)
+  },
   volume([id, preview]) {
     const a = asset(id)
     if (a.ext !== 'vdb') throw Error('Select an OpenVDB file.')
@@ -626,10 +632,12 @@ const actions = {
     const a = asset(id)
     return vision.classify(thumb(a), a.type, a.type === 'Material' ? a.maps.color : null)
   },
-  search({ id, photo, text }) {
+  search({ id, photo, text, folder }) {
     return vision.search(
       { source: id ? thumb(asset(id)) : null, photo, text },
-      [...assets.values()].filter((x) => x.id !== id).map((x) => [x.id, thumb(x)]),
+      [...assets.values()]
+        .filter((x) => x.id !== id && (!folder || folders.within(folder, x.dir)))
+        .map((x) => [x.id, thumb(x)]),
     )
   },
   online(key) {

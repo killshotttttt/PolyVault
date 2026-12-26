@@ -123,6 +123,9 @@ function navigation() {
   const key = JSON.stringify([folder, filter, ...expandedDirs])
   if (navKey === key) return
   navKey = key
+  const searchLabel = folder ? 'Search in ' + basename(folder) : 'Search all assets'
+  $('query').placeholder = searchLabel + '\u2026'
+  $('query').setAttribute('aria-label', searchLabel)
   for (const name of ['types', 'folders', 'chips']) $(name).replaceChildren()
   function nav(parent, label, symbol, count, active, fn) {
     const b = el('button')
@@ -209,7 +212,12 @@ function navigation() {
 $('local').onclick = $('home').onclick = () => chooseFolder('')
 $('integration').onclick = () => settings('blender')
 $('folderQuery').oninput = () => redraw()
+const artworkLabels = {
+  ai: 'Adobe Illustrator', psd: 'Adobe Photoshop', psb: 'Adobe Photoshop',
+  cdr: 'CorelDRAW', pdf: 'PDF document', kra: 'Krita', ora: 'OpenRaster',
+}
 function kindLabel(a) {
+  if (Object.hasOwn(artworkLabels, a.ext)) return artworkLabels[a.ext]
   if (a.gaussian || a.ext === 'splat') return 'Gaussian splat'
   if (a.ext === 'vdb') return 'OpenVDB volume'
   if (a.ext === '3mf') return '3MF print model'
@@ -713,15 +721,16 @@ $('expand').onclick = expand
 let onlineMatches = [],
   request = 0
 async function visualSearch(input, label) {
+  const scope = folder
   const ticket = ++request
   text('semantic', 'Searching…')
   let result
   try {
-    result = await call('search', input)
+    result = await call('search', { ...input, folder: scope })
   } finally {
     if (ticket === request) text('semantic', 'Search')
   }
-  if (ticket !== request) return
+  if (ticket !== request || folder !== scope) return
   const { local: ids, remote, total } = result
   onlineMatches = remote
   text(
@@ -734,7 +743,6 @@ async function visualSearch(input, label) {
   )
   $('folderQuery').value = ''
   ranking = new Map(ids.map((id, i) => [id, i]))
-  folder = ''
   filter = 'All assets'
   $('query').value = ''
   $('extension').value = ''
@@ -785,20 +793,7 @@ photoDialog.oncancel = () => {
   }
   dragHighlight(false)
 }
-async function heicImage(buffer, signal) {
-  const worker = new Worker('./heic-runtime.js')
-  try {
-    return await new Promise((resolve, reject) => {
-      signal.onabort = () => reject(signal.reason)
-      worker.onerror = () => reject(Error('HEIC decoding failed'))
-      worker.onmessage = ({ data }) => (data ? resolve(data) : reject(Error('Invalid HEIC')))
-      worker.postMessage(buffer, [buffer])
-    })
-  } finally {
-    worker.terminate()
-    signal.onabort = null
-  }
-}
+import { heicImage } from './heic'
 async function referenceBitmap(file, signal) {
   const ext = file.name.split('.').pop().toLowerCase()
   if (ext === 'dds') return ddsBitmap(new Uint8Array(await file.arrayBuffer()))
@@ -933,7 +928,6 @@ $('clearSimilar').onclick = () => {
 }
 $('query').oninput = () => {
   if ($('query').value) {
-    folder = ''
     filter = 'All assets'
     $('folderQuery').value = ''
   }
