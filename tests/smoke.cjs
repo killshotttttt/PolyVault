@@ -502,6 +502,17 @@ module.exports = (win, app) => {
     get('destination').selectedIndex=1
     get('organizeSave').click()
     await until(()=>get('heading').textContent==='Collection'&&get('status').textContent==='10 assets indexed','copy')
+    search('Glazed tile')
+    function checkCollection(stage){
+      if(get('heading').textContent!=='Collection'||get('count').textContent!=='1')
+        throw Error(stage+' escaped the selected folder')
+    }
+    checkCollection('typing')
+    get('query').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))
+    await until(()=>!get('resultsBar').hidden,'folder semantic search')
+    checkCollection('semantic search')
+    get('clearSimilar').click()
+    checkCollection('clearing results')
     if(get('files').children.length!==2)throw Error('incomplete set')
     get('rename').click()
     if(!get('renameRefs').textContent.includes('.png'))throw Error('missing linked map in rename dialog')
@@ -618,6 +629,7 @@ module.exports = (win, app) => {
     if(!get('catalog').hidden||get('pbrPrompt').value!=='Keep this draft')throw Error('Lost Create draft')
     get('local').click()
     if(!get('creator').hidden||!get('grid').offsetWidth)throw Error('Local workspace missing')
+    document.querySelector('#types button').click()
     search('Fluted vase')
     await until(()=>get('name').textContent==='Fluted vase','select rename fixture')
     get('fav').click()

@@ -1,3 +1,4 @@
+import { needsPreview, artworkBitmap } from './artwork'
 import { decodeDDS, ddsBitmap } from './dds'
 import { parseCast, readDDS } from '../shared/cast.cjs'
 import * as T from 'three'
@@ -83,6 +84,12 @@ function bitmapOptions(bytes, maxSize, flipY) {
   return opts
 }
 async function texture(a, key, maxSize = 0) {
+  if (key === 'source' && needsPreview(a)) {
+    const tex = new T.Texture(await artworkBitmap(a, !!maxSize, true))
+    tex.flipY = false
+    tex.needsUpdate = true
+    return tex
+  }
   const file = a.maps[key],
     data = await readAsset(a, key)
   let t
@@ -543,7 +550,7 @@ export async function thumbnail(a, preview = false, embedded) {
   const role =
     preview && a.maps.preview
       ? 'preview'
-      : a.type === 'Image' && !/^(tiff?|exr|hdr)$/.test(a.ext)
+      : a.type === 'Image' && !/^(exr|hdr)$/.test(a.ext)
         ? 'source'
         : null
   if (embedded || role) {
@@ -557,6 +564,8 @@ export async function thumbnail(a, preview = false, embedded) {
           new ImageData(new Uint8ClampedArray(embedded.pixels), embedded.width, embedded.height),
           { imageOrientation: 'flipY' },
         )
+      } else if (role === 'source' && needsPreview(a)) {
+        img = await artworkBitmap(a, true)
       } else {
         const bytes = await readAsset(a, role)
         img = /\.dds$/i.test(a.maps[role])
