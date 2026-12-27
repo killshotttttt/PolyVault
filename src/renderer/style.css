@@ -796,6 +796,9 @@ article {
   padding: 16px;
   scrollbar-width: none;
 }
+#detail > section {
+  gap: 4px;
+}
 article section button {
   padding: 6px;
 }
@@ -974,20 +977,71 @@ details[open] .lucide-chevron-down {
   color: var(--muted);
 }
 #properties {
-  margin: 6px 0 0;
+  margin: 10px 0 0;
 }
 #reveal {
-  display: block;
-  white-space: normal;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #272727;
+  border: 1px solid #ffffff12;
   text-align: left;
-  overflow-wrap: anywhere;
-  line-height: 1.5;
-  padding: 0;
-  color: #ddd;
+  color: var(--fg);
+}
+#reveal .revealText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+#revealFolder,
+#revealParent {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#revealFolder {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #f0f0f0;
+}
+#revealParent {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+#revealParent:empty {
+  display: none;
+}
+#reveal svg {
+  width: 15px;
+  height: 15px;
+  color: #b8b8b8;
+  flex: none;
+  transition:
+    color 0.15s,
+    opacity 0.15s;
+}
+#reveal .lucide-arrow-up-right {
+  width: 14px;
+  height: 14px;
+  opacity: 0.6;
 }
 #reveal:hover {
-  text-decoration: underline;
-  background: transparent;
+  background: #303030;
+  border-color: #ffffff24;
+  color: white;
+}
+#reveal:hover svg {
+  color: white;
+  opacity: 1;
 }
 #files div {
   cursor: grab;
@@ -1654,6 +1708,74 @@ dialog {
   padding: 11px 13px;
   color: #e7bd86;
 }
+#confirmDialog {
+  width: min(440px, 92vw);
+  padding: 22px 24px 20px;
+}
+#confirmDialog h2 {
+  font-size: 17px;
+  margin-bottom: 14px;
+}
+#confirmDialog h2 svg {
+  color: #cfcfcf;
+}
+#confirmTarget {
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: #1b1b1b;
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  color: #e8e8e8;
+  user-select: text;
+}
+#confirmTarget svg {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+  flex: none;
+}
+#confirmPath {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+#confirmMessage {
+  margin: 0;
+  font-size: 13px;
+  color: #d4d4d4;
+  line-height: 1.5;
+}
+#confirmNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: #1b1b1b;
+  border: 1px solid #ffffff0d;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+#confirmNote svg {
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  color: var(--muted);
+  flex: none;
+}
+#confirmDialog form {
+  margin-top: 18px;
+  gap: 8px;
+}
+#confirmDialog form button {
+  margin: 0;
+  padding: 8px 14px;
+  min-height: 34px;
+}
 #renameNotice p {
   margin: 0;
   color: #d8c3a7;
@@ -1874,10 +1996,12 @@ form {
   #settings svg,
   .search > .lucide-search,
   #within svg,
-  #openProvider svg {
+  #openProvider svg,
+  #reveal .lucide-arrow-up-right {
     transition:
       transform 200ms var(--ease-out),
-      color 160ms;
+      color 160ms,
+      opacity 160ms;
   }
   #settings:hover svg {
     transform: rotate(24deg);
@@ -1886,7 +2010,8 @@ form {
     transform: scale(1.08);
     color: white;
   }
-  #openProvider:hover svg {
+  #openProvider:hover svg,
+  #reveal:hover .lucide-arrow-up-right {
     transform: translate(1px, -1px);
   }
   #reload[aria-busy='true'] svg {
