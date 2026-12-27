@@ -35,6 +35,38 @@ const el = (tag, value, cls) => {
   return e
 }
 let timer
+let confirmResolve
+function confirmAction({ iconName = 'info', title, path, message, note, confirmLabel = 'Confirm' }) {
+  const dlg = $('confirmDialog')
+  if (confirmResolve) {
+    const prev = confirmResolve
+    confirmResolve = null
+    if (dlg.open) dlg.close()
+    prev(false)
+  }
+  $('confirmTitle').replaceChildren(icon(iconName), title)
+  $('confirmTarget').hidden = !path
+  if (path) text('confirmPath', path)
+  text('confirmMessage', message)
+  $('confirmNote').hidden = !note
+  if (note) text('confirmNote', note)
+  text('confirmOk', confirmLabel)
+  return new Promise((resolve) => {
+    confirmResolve = resolve
+    const finish = (ok) => {
+      if (!confirmResolve) return
+      const done = confirmResolve
+      confirmResolve = null
+      if (dlg.open) dlg.close()
+      done(ok)
+    }
+    $('confirmOk').onclick = () => finish(true)
+    $('confirmCancel').onclick = () => finish(false)
+    dlg.onclose = () => finish(false)
+    dlg.showModal()
+    $('confirmCancel').focus()
+  })
+}
 setupDuplicates($, el, () => ({ folder, selected, items, activeIds }), refresh, toast)
 function toast(s) {
   text('toast', s)
@@ -198,9 +230,16 @@ function navigation() {
       const remove = el('button')
       remove.append(icon('x'))
       remove.title = 'Remove from library only'
-      remove.onclick = () => {
-        if (confirm('Remove ' + dir + ' from the library? Files will stay on disk.'))
-          refresh('remove', dir)
+      remove.onclick = async () => {
+        const ok = await confirmAction({
+          iconName: 'folder-minus',
+          title: 'Remove folder from library?',
+          path: dir,
+          message: 'PolyVault will stop indexing this folder and remove its entries from your library.',
+          note: 'Files will stay untouched on disk.',
+          confirmLabel: 'Remove folder',
+        })
+        if (ok) refresh('remove', dir)
       }
       row.append(remove)
     }
@@ -412,8 +451,15 @@ function details(a) {
     a.ext.toUpperCase() + '  ·  ' + bytes(a.size) + '  ·  ' + new Date(a.time).toLocaleDateString(),
   )
   text('fileLabel', 'Files (' + Object.keys(a.maps).length + ')')
-  text('reveal', a.dir)
-  $('reveal').title = 'Show in folder'
+  const dirClean = a.dir.replace(/[\\/]+$/, '')
+  const dirSplit = Math.max(dirClean.lastIndexOf('\\'), dirClean.lastIndexOf('/'))
+  const dirParent = dirSplit > 0 ? dirClean.slice(0, dirSplit) : ''
+  text('revealFolder', dirSplit > 0 ? dirClean.slice(dirSplit + 1) : a.dir)
+  text('revealParent', dirParent.endsWith(':') ? dirParent + '\\' : dirParent)
+  $('reveal').title = 'Show in folder · ' + a.dir
+  $('reveal').setAttribute('aria-label', 'Show in folder · ' + a.dir)
+  $('revealQuick').title = 'Show in folder · ' + a.dir
+  $('revealQuick').setAttribute('aria-label', 'Show in folder · ' + a.dir)
   $('fav').classList.toggle('active', !!meta(a).favorite)
   $('tags').replaceChildren()
   for (const t of tags(a)) {
@@ -1215,7 +1261,9 @@ $('tag').onkeydown = async (e) => {
   await update(selected, { tags: [...(meta(selected).tags || []), ...extra] })
   redraw()
 }
-$('reveal').onclick = () => call('reveal', selected.id)
+const revealSelected = () => selected && call('reveal', selected.id)
+$('reveal').onclick = revealSelected
+$('revealQuick').onclick = revealSelected
 $('launch').onclick = () => call('send', [selected.id, true])
 $('send').onclick = async () => {
   await call('send', [selected.id, false])
@@ -1262,18 +1310,16 @@ function settings(page = 'general') {
 $('settings').onclick = () => settings()
 $('share').onclick = async () => {
   const a = selected
-  if (
-    !confirm(
-      'Copy ' +
-        Object.keys(a.maps).length +
-        ' listed files for ' +
-        a.name +
-        ' to ' +
-        cfg.sync +
-        '? Your provider may upload them. External dependencies are excluded.',
-    )
-  )
-    return
+  const count = Object.keys(a.maps).length
+  const ok = await confirmAction({
+    iconName: 'folder-sync',
+    title: 'Copy to synced folder?',
+    path: cfg.sync,
+    message: `Copy ${count} listed ${count === 1 ? 'file' : 'files'} for ${a.name} into your synced folder?`,
+    note: 'Your sync provider may upload these files. External dependencies are excluded.',
+    confirmLabel: 'Copy files',
+  })
+  if (!ok) return
   await refresh('share', a.id)
   toast('Copied to OpenPolyDex Assets')
 }

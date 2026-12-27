@@ -124,6 +124,7 @@
         <section>
           <h2 id="name"></h2>
           <div class="grow"></div>
+          <button id="revealQuick" title="Show in folder"><i data-lucide="folder-open"></i></button>
           <button id="fav" title="Favorite"><i data-lucide="star"></i></button>
         </section>
         <p id="description"></p>
@@ -208,7 +209,13 @@
           <details open>
             <summary><i data-lucide="info"></i>Properties<i data-lucide="chevron-down"></i></summary>
             <div class="group">
-              <small>Location</small> <button id="reveal"></button>
+              <small>Location</small>
+              <button id="reveal" title="Show in folder">
+                <i data-lucide="folder-open"></i
+                ><span class="revealText"
+                  ><span id="revealFolder"></span><span id="revealParent"></span></span
+                ><i data-lucide="arrow-up-right"></i>
+              </button>
               <p id="properties"></p>
             </div>
           </details>
@@ -501,6 +508,23 @@
         ><button class="primary" type="button" id="organizeSave">
           <i data-lucide="check"></i><span data-label>Save</span>
         </button>
+      </form>
+    </dialog>
+    <dialog
+      id="confirmDialog"
+      aria-labelledby="confirmTitle"
+      aria-describedby="confirmMessage"
+      closedby="any"
+    >
+      <h2 id="confirmTitle"></h2>
+      <div class="row" id="confirmTarget" hidden>
+        <i data-lucide="folder"></i><span id="confirmPath"></span>
+      </div>
+      <p id="confirmMessage"></p>
+      <div id="confirmNote" hidden><i data-lucide="info"></i><span data-label></span></div>
+      <form method="dialog">
+        <button type="button" id="confirmCancel">Cancel</button>
+        <button type="button" class="primary" id="confirmOk">Confirm</button>
       </form>
     </dialog>
     <div id="creator" role="main" aria-labelledby="pbrTitle" hidden>
